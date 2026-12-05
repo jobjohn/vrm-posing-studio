@@ -35,7 +35,8 @@ namespace PosingStudio
         readonly VisualElement[] guideShades = new VisualElement[4];
         VisualElement thirds;
         /// <summary>撮影範囲の枠に三分割線を出す</summary>
-        public bool ShowThirds { get; private set; } = PlayerPrefs.GetInt("ui.thirds", 0) == 1;
+        /// （PlayerPrefs はフィールド初期化子では呼べない＝エディタで例外になり後ろのフィールドが null のままになるので、Initialize で読む）
+        public bool ShowThirds { get; private set; }
 
         public void ToggleThirds()
         {
@@ -165,6 +166,7 @@ namespace PosingStudio
         public void Initialize(StudioApp studio)
         {
             app = studio;
+            ShowThirds = PlayerPrefs.GetInt("ui.thirds", 0) == 1;
 
             var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             panelSettings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("StudioTheme");
@@ -259,7 +261,7 @@ namespace PosingStudio
 
             // 上部バー: メニュー・元に戻す／やり直し・開く・撮影
             var top = Add(app_, "topbar");
-            var title = new Label("VRoid Posing Studio");
+            var title = new Label("VRM Posing Studio");
             titleLabel = title;
             // タイトルは画面には出さない（ウィンドウのタイトルバーに出る）。文字列の保持用にだけ持つ
             title.AddToClassList("topbar__title");
@@ -1856,8 +1858,8 @@ namespace PosingStudio
             MenuBar.AddMenu("ヘルプ", () => new[]
             {
                 new MenuEntry("操作方法…", "F1", ShowHelp),
-                new MenuEntry("このアプリについて…", null, () => ShowMessage("VRoid Posing Studio",
-                    "VRoid（VRM）のモデルにポーズをつけて、静止画を撮るためのアプリです。\nUnity " + Application.unityVersion + " / UniVRM")),
+                new MenuEntry("このアプリについて…", null, () => ShowMessage("VRM Posing Studio",
+                    "VRM のモデルにポーズをつけて、静止画を撮るためのアプリです。\nUnity " + Application.unityVersion + " / UniVRM")),
             });
         }
 

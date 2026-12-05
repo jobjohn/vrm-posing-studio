@@ -28,8 +28,8 @@ namespace PosingStudio
 
         /// <summary>ウィンドウと上部バーに出す名前（シーン名と、保存していない変更の * 印）</summary>
         public string WindowTitleText => CurrentScenePath == null
-            ? "VRoid Posing Studio"
-            : $"{Path.GetFileNameWithoutExtension(CurrentScenePath)}{(SceneDirty ? " *" : "")} — VRoid Posing Studio";
+            ? "VRM Posing Studio"
+            : $"{Path.GetFileNameWithoutExtension(CurrentScenePath)}{(SceneDirty ? " *" : "")} — VRM Posing Studio";
 
         bool quitConfirmed;
 

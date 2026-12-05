@@ -19,7 +19,7 @@ namespace PosingStudio.EditorTools
     {
         const string ScenePath = "Assets/Studio/Scenes/Main.unity";
         const string PipelinePath = "Assets/Settings/PC_RPAsset.asset";
-        const string BuildPath = "Build/VRoidPosingStudio.exe";
+        const string BuildPath = "Build/VRMPosingStudio.exe";
 
         // 実行時に Shader.Find で読まれるシェーダー。ビルドに必ず含める
         static readonly string[] AlwaysIncludedShaders =
@@ -95,7 +95,7 @@ namespace PosingStudio.EditorTools
         static void SetupPlayer()
         {
             PlayerSettings.companyName = "PosingStudio";
-            PlayerSettings.productName = "VRoid Posing Studio";
+            PlayerSettings.productName = "VRM Posing Studio";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;

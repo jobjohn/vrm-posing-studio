@@ -1,6 +1,6 @@
-# VRoid Posing Studio
+# VRM Posing Studio
 
-VRoid（VRM 0.x / 1.0）のモデルを読み込んで、ポーズ・手・表情・ライト・背景を整え、高画質な静止画を撮るための Windows 用アプリです。
+VRM（0.x / 1.0。VRoid Studio で作ったモデルなど）を読み込んで、ポーズ・手・表情・ライト・背景を整え、高画質な静止画を撮るための Windows 用アプリです。
 
 ## 画面
 
@@ -86,9 +86,9 @@ VRoid（VRM 0.x / 1.0）のモデルを読み込んで、ポーズ・手・表�
 
 ## 保存場所
 
-- 撮影した画像: `ピクチャ\VRoidPosingStudio`（撮影タブで変更・フォルダを開けます）。ファイル名は、シーンを開いていれば `シーン名_日時.png`、なければ `pose_日時.png`
-- ポーズのライブラリ（ライブラリタブ）: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRoid Posing Studio\Poses`
-- 追加したライト・ステージの物体と、ライト・環境光・背景・床の設定: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRoid Posing Studio\workspace.json`（変えると数秒で自動保存し、次の起動で元に戻ります）
+- 撮影した画像: `ピクチャ\VRMPosingStudio`（撮影タブで変更・フォルダを開けます）。ファイル名は、シーンを開いていれば `シーン名_日時.png`、なければ `pose_日時.png`
+- ポーズのライブラリ（ライブラリタブ）: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRM Posing Studio\Poses`
+- 追加したライト・ステージの物体と、ライト・環境光・背景・床の設定: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRM Posing Studio\workspace.json`（変えると数秒で自動保存し、次の起動で元に戻ります）
 - 前回の続き（モデル・ポーズ・ライト・カメラなど）: 同じフォルダの `last.vpscene`（数秒おきと終了時に自動で残し、起動直後の画面や「ファイル > 前回の続きを開く」で戻せます）
 
 ## 開発
@@ -100,15 +100,15 @@ VRoid（VRM 0.x / 1.0）のモデルを読み込んで、ポーズ・手・表�
 ### ビルド
 
 ```bash
-"D:\Application\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe" -batchmode -quit -projectPath . -executeMethod PosingStudio.EditorTools.ProjectSetup.Build -logFile Logs/build.log
+"<Unity のインストール先>\6000.6.7f1\Editor\Unity.exe" -batchmode -quit -projectPath . -executeMethod PosingStudio.EditorTools.ProjectSetup.Build -logFile Logs/build.log
 ```
 
-`Build/VRoidPosingStudio.exe` ができます（エディタのメニュー「Posing Studio > Build Windows Player」でも可）。
+`Build/VRMPosingStudio.exe` ができます（エディタのメニュー「Posing Studio > Build Windows Player」でも可）。
 
 ### 自動テスト
 
 ```bash
-Build/VRoidPosingStudio.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -autotest <モデル.vrm> <出力フォルダ>
+Build/VRMPosingStudio.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -autotest <モデル.vrm> <出力フォルダ>
 ```
 
 モデル読み込み・入れ替え（ポーズの引き継ぎ）・IK・足の固定・元に戻す・左右反転・透過撮影・ポーズの保存と読み込み（当てはめる部分の設定）に加え、仮想マウス／キーボードでのインスペクタでのボーン選択・ワークスペースの一覧・ボーン選択・リングのドラッグ・IK ドラッグ（関節を直接・矢印）・IK モードでの角度調整とひじの向き・Ctrl+Z/Y・Ctrl+S・視点操作・向きのギズモ・メニュー・カメラの一覧・カーソルの形、Blender 風の G/R/S（軸の固定・取り消し）・頭やひじのドラッグ・ライトとステージの追加・複製・削除・取り消し、追加したライトで明るくなること、画面写真を撮るたびに見えている文字が枠に収まっているか（見切れ・はみ出しがないか）を確認し、結果を `autotest.log`、画面写真と撮影画像を出力フォルダに残します。全項目成功で終了コード 0。
@@ -121,3 +121,11 @@ VRM はモデルが +Z を向くので、キャラクターの左は -X です�
 
 - フェーズ 2: 複数モデル、小物（glb）の配置と手に持たせる、揺れもの（SpringBone）の制御、ポストエフェクト（被写界深度・ブルーム）、シーン全体の保存、参考画像の重ね表示
 - フェーズ 3: キーフレームのタイムライン、VRMA の読み込み・再生、連番／動画の書き出し、VMC プロトコル受信
+
+## 旧名からの移行
+
+旧名「VRoid Posing Studio」の保存データ（ポーズ・ワークスペース・前回の続き）は、初回起動時に新しい保存先へ自動で写します。撮影フォルダは `ピクチャ\VRoidPosingStudio` が既にあればそのまま使います（最近開いたファイルや UI の大きさなどの設定は引き継がれません）。
+
+## ライセンス
+
+[MIT](LICENSE)
