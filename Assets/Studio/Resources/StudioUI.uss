@@ -1,0 +1,1283 @@
+/* VRoid Posing Studio — UI Toolkit スタイル
+   業務アプリ寄りの配色: 無彩色のグレーに、アクセントは青 1 色だけ。角丸は小さく、まとまりは線で区切る。
+
+   色の対応
+   - 地（上部バー・タブ・ステータス）  rgb(30, 30, 30)
+   - パネル                            rgb(37, 37, 38)
+   - 見出し・列見出し                  rgb(45, 45, 48)
+   - ボタン                            rgb(51, 51, 55) / 枠 rgb(69, 69, 74)
+   - 入力欄                            rgb(30, 30, 30)
+   - 線                                rgb(56, 56, 60)
+   - 文字 / 明るい文字 / 補足          rgb(204, 204, 204) / rgb(240, 240, 240) / rgb(150, 150, 150)
+   - アクセント（主ボタン・フォーカス）rgb(0, 120, 212)
+   - 選択中・ON                        rgb(9, 71, 113) / 枠 rgb(0, 120, 212)
+
+   文字の見切れ対策: 日本語の字形は行の高さより上下にはみ出すことがあるので、
+   overflow: hidden の Label には上下 2px の余白を取り、行の高さは文字の 1.7 倍以上にする */
+
+.app {
+    flex-grow: 1;
+    flex-direction: column;
+    color: rgb(204, 204, 204);
+    font-size: 12px;
+}
+
+Label {
+    padding-top: 1px;
+    padding-bottom: 1px;
+}
+
+/* ---------------------------------------------------------------- 上部バー */
+
+.topbar {
+    height: 34px;
+    flex-direction: row;
+    align-items: center;
+    padding-left: 10px;
+    padding-right: 8px;
+    background-color: rgb(30, 30, 30);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(56, 56, 60);
+}
+
+.topbar__title {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(240, 240, 240);
+    margin-right: 12px;
+}
+
+.topbar__sep {
+    width: 1px;
+    height: 18px;
+    margin-left: 6px;
+    margin-right: 6px;
+    background-color: rgb(62, 62, 66);
+}
+
+.spacer {
+    flex-grow: 1;
+}
+
+/* ---------------------------------------------------------------- ボタン */
+
+.btn {
+    height: 24px;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 2px;
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: rgb(69, 69, 74);
+    background-color: rgb(51, 51, 55);
+    color: rgb(214, 214, 214);
+    font-size: 12px;
+    -unity-text-align: middle-center;
+}
+
+.btn:hover {
+    background-color: rgb(62, 62, 66);
+    border-color: rgb(90, 90, 96);
+}
+
+.btn:active {
+    background-color: rgb(72, 72, 78);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+}
+
+/* 主な操作（撮影・OK など） */
+.btn--accent, .btn--primary {
+    background-color: rgb(0, 103, 184);
+    border-color: rgb(0, 120, 212);
+    color: rgb(255, 255, 255);
+}
+
+.btn--accent:hover, .btn--primary:hover {
+    background-color: rgb(0, 120, 212);
+    border-color: rgb(40, 145, 230);
+}
+
+.btn--on {
+    background-color: rgb(9, 71, 113);
+    border-color: rgb(0, 120, 212);
+    color: rgb(255, 255, 255);
+}
+
+.btn--on:hover {
+    background-color: rgb(14, 86, 135);
+}
+
+.btn--small {
+    height: 22px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.btn--big {
+    height: 32px;
+    font-size: 13px;
+}
+
+.btn--danger:hover {
+    background-color: rgb(161, 38, 46);
+}
+
+/* アイコン付きのボタン */
+.btn--with-icon {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn__icon {
+    font-size: 12px;
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-center;
+}
+
+.btn__text {
+    margin-left: 5px;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+
+/* 文字のないアイコンだけのボタン（元に戻す・やり直し） */
+.btn--icon {
+    width: 28px;
+    height: 24px;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.btn--icon .btn__icon {
+    font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- メニュー */
+
+.menubar {
+    flex-direction: row;
+    align-items: center;
+}
+
+.menubar__title {
+    height: 24px;
+    margin: 0;
+    padding: 0 9px;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(204, 204, 204);
+    font-size: 12px;
+}
+
+.menubar__title:hover, .menubar__title--open {
+    background-color: rgb(62, 62, 66);
+    color: rgb(255, 255, 255);
+}
+
+/* メニューなどを出す、画面全体の透明な層 */
+.popup-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.popup {
+    position: absolute;
+    padding: 3px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: rgb(69, 69, 74);
+    background-color: rgb(37, 37, 38);
+}
+
+.menu {
+    min-width: 240px;
+}
+
+.menu__item {
+    height: 24px;
+    margin: 0;
+    padding: 0 10px 0 4px;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: rgba(0, 0, 0, 0);
+    flex-direction: row;
+    align-items: center;
+}
+
+.menu__item:hover {
+    background-color: rgb(9, 71, 113);
+}
+
+.menu__item:disabled {
+    opacity: 0.4;
+}
+
+.menu__check {
+    width: 20px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    color: rgb(80, 160, 230);
+}
+
+.menu__label {
+    flex-grow: 1;
+    font-size: 12px;
+    color: rgb(214, 214, 214);
+    -unity-text-align: middle-left;
+    padding: 1px 0;
+}
+
+.menu__shortcut {
+    margin-left: 24px;
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+    padding: 1px 0;
+}
+
+.menu__item:hover .menu__shortcut {
+    color: rgb(214, 214, 214);
+}
+
+.menu__sep {
+    height: 1px;
+    margin: 3px 4px;
+    background-color: rgb(62, 62, 66);
+}
+
+.camera-popup {
+    width: 300px;
+    padding: 8px;
+}
+
+.camera-popup__preset {
+    width: 90px;
+    margin: 2px;
+}
+
+/* ---------------------------------------------------------------- 本体 */
+
+.body {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    flex-direction: row;
+    overflow: hidden;
+}
+
+.rail {
+    width: 52px;
+    background-color: rgb(30, 30, 30);
+    border-left-width: 1px;
+    border-left-color: rgb(56, 56, 60);
+    padding-top: 2px;
+}
+
+.rail__tab {
+    height: 46px;
+    margin: 0;
+    border-radius: 0;
+    border-width: 0;
+    border-left-width: 2px;
+    border-left-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(150, 150, 150);
+    font-size: 10px;
+    -unity-text-align: middle-center;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+}
+
+.rail__tab Label {
+    padding: 1px 0;
+    margin: 0;
+}
+
+.rail__icon {
+    font-size: 16px;
+    margin-bottom: 2px;
+    color: rgb(150, 150, 150);
+}
+
+.rail__label--long {
+    font-size: 10px;
+}
+
+.rail__tab:hover {
+    color: rgb(230, 230, 230);
+}
+
+.rail__tab:hover .rail__icon {
+    color: rgb(230, 230, 230);
+}
+
+.rail__tab--active {
+    border-left-color: rgb(0, 120, 212);
+    background-color: rgb(37, 37, 38);
+    color: rgb(255, 255, 255);
+}
+
+.rail__tab--active .rail__icon {
+    color: rgb(255, 255, 255);
+}
+
+.panel {
+    width: 340px;
+    background-color: rgb(37, 37, 38);
+    flex-shrink: 0;
+}
+
+.panel__header {
+    height: 28px;
+    padding: 0 10px;
+    -unity-text-align: middle-left;
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(240, 240, 240);
+    background-color: rgb(30, 30, 30);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(56, 56, 60);
+}
+
+.panel__scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.panel__page {
+    padding: 0 0 20px 0;
+}
+
+.panel__page > .hint {
+    margin: 8px 10px;
+}
+
+/* まとまり（見出しを押すとたためる Foldout）。プロパティ一覧のように線で区切る */
+.section {
+    margin: 0;
+    padding: 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(56, 56, 60);
+}
+
+.section > .unity-foldout__toggle {
+    margin: 0;
+    height: 26px;
+    padding: 0 8px;
+    background-color: rgb(45, 45, 48);
+}
+
+.section > .unity-foldout__toggle:hover {
+    background-color: rgb(52, 52, 56);
+}
+
+.unity-foldout__input {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+}
+
+.section > .unity-foldout__toggle .unity-foldout__text {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(230, 230, 230);
+    padding: 1px 0;
+    margin-left: 4px;
+}
+
+.unity-foldout__toggle .unity-toggle__checkmark {
+    width: 14px;
+    height: 14px;
+    width: 12px;
+    height: 12px;
+    min-width: 12px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: rgb(170, 170, 170);
+}
+
+.section > .unity-foldout__content {
+    margin-left: 0;
+    padding: 6px 10px 10px 10px;
+}
+
+/* まとまりの中の、さらに小さな折りたたみ（指） */
+.subfold {
+    margin-top: 4px;
+}
+
+.subfold > .unity-foldout__toggle {
+    margin: 0;
+    height: 22px;
+}
+
+.subfold > .unity-foldout__toggle .unity-foldout__text {
+    font-size: 11px;
+    color: rgb(190, 190, 190);
+    padding: 1px 0;
+    margin-left: 4px;
+}
+
+.subfold > .unity-foldout__content {
+    margin-left: 0;
+}
+
+/* まとまりの中の小見出し（表情の種類、カメラの小窓） */
+.section__title {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: rgb(150, 150, 150);
+    margin-bottom: 4px;
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.grow {
+    flex-grow: 1;
+}
+
+/* モデルがないときにページの先頭に出す案内 */
+.notice {
+    flex-direction: row;
+    align-items: center;
+    margin: 8px 10px;
+    padding: 8px 10px;
+    border-radius: 2px;
+    border-width: 1px;
+    border-left-width: 3px;
+    border-color: rgb(69, 69, 74);
+    border-left-color: rgb(0, 120, 212);
+    background-color: rgb(45, 45, 48);
+}
+
+.notice__text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: rgb(230, 230, 230);
+    white-space: normal;
+}
+
+.hint {
+    color: rgb(150, 150, 150);
+    font-size: 11px;
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.value {
+    color: rgb(240, 240, 240);
+    white-space: normal;
+}
+
+.value--title {
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+
+.preset {
+    width: 96px;
+    height: 24px;
+    margin: 2px;
+}
+
+.preset--hand {
+    width: 70px;
+}
+
+/* ---------------------------------------------------------------- ボーンの一覧 */
+
+.bone-grid__row {
+    flex-direction: row;
+    align-items: center;
+    margin: 1px 0;
+}
+
+.bone-grid__label {
+    width: 56px;
+    min-width: 56px;
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+}
+
+.bone-grid__group {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 6px;
+}
+
+.bone-grid__side {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 6px;
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+    -unity-text-align: middle-center;
+}
+
+.bone-chip {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    height: 22px;
+    margin: 1px;
+    padding: 0 2px;
+    font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- 入力欄 */
+
+.unity-base-field {
+    margin: 2px 0;
+    min-height: 22px;
+    align-items: center;
+}
+
+/* 使えない入力欄は薄くする（親が無効でも効く） */
+.unity-base-field:disabled {
+    opacity: 0.45;
+}
+
+/* スライダーの数値欄など、入れ子の欄で二重に薄くならないように */
+.unity-base-field:disabled .unity-base-field:disabled {
+    opacity: 1;
+}
+
+.unity-base-field__label {
+    min-width: 84px;
+    width: 84px;
+    color: rgb(190, 190, 190);
+    font-size: 12px;
+    padding: 1px 0;
+}
+
+.section .unity-base-slider__tracker, .camera-popup .unity-base-slider__tracker {
+    background-color: rgb(30, 30, 30);
+    border-color: rgb(69, 69, 74);
+    border-radius: 2px;
+    height: 4px;
+    margin-top: -2px;
+}
+
+.section .unity-base-slider__dragger, .camera-popup .unity-base-slider__dragger {
+    background-color: rgb(200, 200, 200);
+    border-color: rgb(30, 30, 30);
+    border-radius: 6px;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+}
+
+.section .unity-base-slider__dragger:hover, .camera-popup .unity-base-slider__dragger:hover {
+    background-color: rgb(0, 120, 212);
+}
+
+.section .unity-base-slider__dragger-border, .camera-popup .unity-base-slider__dragger-border {
+    display: none;
+}
+
+.unity-slider .unity-base-text-field {
+    width: 58px;
+    min-width: 58px;
+}
+
+.unity-base-text-field__input {
+    height: 22px;
+    min-height: 22px;
+    padding: 0 4px;
+    margin: 0;
+    -unity-text-align: middle-left;
+    background-color: rgb(30, 30, 30);
+    border-color: rgb(69, 69, 74);
+    color: rgb(240, 240, 240);
+    border-radius: 2px;
+    font-size: 12px;
+}
+
+.unity-base-text-field__input:focus, .unity-base-field:focus .unity-base-text-field__input {
+    border-color: rgb(0, 120, 212);
+}
+
+.unity-toggle__checkmark {
+    background-color: rgb(30, 30, 30);
+    border-color: rgb(90, 90, 96);
+    border-radius: 2px;
+}
+
+.unity-toggle__text {
+    padding: 1px 0;
+    margin-left: 4px;
+}
+
+.unity-popup-field__input, .unity-base-popup-field__input {
+    height: 22px;
+    min-height: 22px;
+    margin: 0;
+    background-color: rgb(51, 51, 55);
+    border-color: rgb(69, 69, 74);
+    color: rgb(240, 240, 240);
+    border-radius: 2px;
+}
+
+/* ---------------------------------------------------------------- 色 */
+
+.color {
+    margin: 4px 0 6px 0;
+}
+
+.color__head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 2px;
+}
+
+.color__label {
+    width: 84px;
+    color: rgb(190, 190, 190);
+    font-size: 12px;
+}
+
+.color__swatch {
+    flex-grow: 1;
+    height: 18px;
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: rgb(90, 90, 96);
+}
+
+.color__slider .unity-base-field__label {
+    min-width: 84px;
+    width: 84px;
+    padding-left: 12px;
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+}
+
+/* ---------------------------------------------------------------- ポーズ一覧 */
+
+.pose-card {
+    width: 100px;
+    margin: 3px;
+    border-radius: 2px;
+    background-color: rgb(45, 45, 48);
+    border-width: 1px;
+    border-color: rgb(69, 69, 74);
+    overflow: hidden;
+}
+
+.pose-card:hover {
+    border-color: rgb(0, 120, 212);
+}
+
+.pose-card__thumb {
+    height: 100px;
+    background-color: rgb(30, 30, 30);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.pose-card__name {
+    height: 22px;
+    -unity-text-align: middle-center;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 2px 4px;
+}
+
+.pose-card__delete {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    margin: 0;
+    border-radius: 2px;
+    font-size: 11px;
+    background-color: rgba(30, 30, 30, 0.85);
+}
+
+/* ---------------------------------------------------------------- ビューポート */
+
+.viewport {
+    flex-grow: 1;
+}
+
+/* 左上: 操作モードと表示の切り替え */
+.vp-tools {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 150px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: flex-start;
+}
+
+.vp-tools__sep {
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ビューポートの上に浮かぶ小さなボタン */
+.tool {
+    height: 24px;
+    padding: 0 8px;
+    margin: 1px;
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(30, 30, 30, 0.85);
+    color: rgb(214, 214, 214);
+    font-size: 11px;
+}
+
+.tool:hover {
+    background-color: rgba(62, 62, 66, 0.95);
+}
+
+.tool.btn--on {
+    background-color: rgb(9, 71, 113);
+    border-color: rgb(0, 120, 212);
+    color: rgb(255, 255, 255);
+}
+
+/* 右上: カメラのボタンと向きのギズモ */
+.vp-right {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    align-items: flex-end;
+}
+
+.tool--camera {
+    height: 28px;
+    padding: 0 6px 0 10px;
+}
+
+.tool--camera .btn__icon {
+    font-size: 14px;
+}
+
+.tool__chevron {
+    font-size: 9px;
+    margin-left: 4px;
+    color: rgb(170, 170, 170);
+}
+
+.view-gizmo {
+    width: 96px;
+    height: 96px;
+    margin-top: 6px;
+}
+
+.view-gizmo__label {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(20, 20, 20);
+    padding: 0;
+    margin: 0;
+}
+
+.vp-selection {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    padding: 5px 10px;
+    border-radius: 2px;
+    background-color: rgba(30, 30, 30, 0.85);
+    color: rgb(240, 240, 240);
+}
+
+.vp-empty {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.vp-empty__box {
+    padding: 24px 36px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: rgb(69, 69, 74);
+    background-color: rgba(37, 37, 38, 0.92);
+    align-items: center;
+}
+
+.vp-empty__title {
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: rgb(240, 240, 240);
+    margin-bottom: 6px;
+}
+
+.vp-empty__text {
+    color: rgb(170, 170, 170);
+    margin-bottom: 14px;
+}
+
+.guide {
+    position: absolute;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+.guide__label {
+    position: absolute;
+    bottom: 4px;
+    right: 6px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.overlay__box {
+    padding: 18px 24px;
+    border-radius: 3px;
+    background-color: rgb(37, 37, 38);
+    border-width: 1px;
+    border-color: rgb(69, 69, 74);
+    max-width: 640px;
+    align-items: center;
+}
+
+.overlay__title {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: rgb(240, 240, 240);
+    margin-bottom: 8px;
+}
+
+.overlay__text {
+    color: rgb(204, 204, 204);
+    white-space: normal;
+    margin-bottom: 14px;
+    -unity-text-align: middle-center;
+}
+
+.overlay__text--left {
+    -unity-text-align: middle-left;
+}
+
+.flash {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgb(255, 255, 255);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.35s;
+}
+
+.flash--on {
+    opacity: 0.6;
+    transition-duration: 0s;
+}
+
+/* ---------------------------------------------------------------- ステータスバー */
+
+.status {
+    height: 24px;
+    flex-direction: row;
+    align-items: center;
+    padding-left: 10px;
+    padding-right: 10px;
+    background-color: rgb(30, 30, 30);
+    border-top-width: 1px;
+    border-top-color: rgb(56, 56, 60);
+}
+
+.status__text {
+    color: rgb(170, 170, 170);
+    font-size: 12px;
+}
+
+.status__hint {
+    color: rgb(120, 120, 120);
+    font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- スクロールバー */
+
+.unity-scroller--vertical {
+    width: 8px;
+    min-width: 8px;
+}
+
+.unity-scroller__low-button, .unity-scroller__high-button {
+    display: none;
+}
+
+.unity-scroller--vertical .unity-base-slider__tracker {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.unity-scroller--vertical .unity-base-slider__dragger {
+    background-color: rgb(78, 78, 82);
+    border-width: 0;
+    border-radius: 0;
+    width: 6px;
+    margin-left: 1px;
+}
+
+/* ---------------------------------------------------------------- 境目（幅の変更） */
+
+.splitter {
+    width: 5px;
+    flex-shrink: 0;
+    background-color: rgb(30, 30, 30);
+    align-items: center;
+}
+
+.splitter__line {
+    width: 1px;
+    flex-grow: 1;
+    background-color: rgb(56, 56, 60);
+    transition-property: background-color, width;
+    transition-duration: 0.15s;
+}
+
+/* 触れたときは控えめに（明るいグレーを細く）。ドラッグ中だけ少しはっきり */
+.splitter:hover .splitter__line {
+    width: 2px;
+    background-color: rgb(90, 90, 96);
+}
+
+.splitter--active .splitter__line {
+    width: 2px;
+    background-color: rgb(120, 120, 126);
+}
+
+/* ---------------------------------------------------------------- ワークスペース（オブジェクトの一覧） */
+
+.outliner {
+    width: 220px;
+    flex-shrink: 0;
+    overflow: hidden;
+    background-color: rgb(37, 37, 38);
+}
+
+.outliner__header {
+    height: 28px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 10px;
+    background-color: rgb(30, 30, 30);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(56, 56, 60);
+}
+
+.outliner__title {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(240, 240, 240);
+}
+
+.outliner__count {
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+}
+
+.outliner__columns {
+    height: 24px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 4px 0 28px;
+    background-color: rgb(45, 45, 48);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(56, 56, 60);
+}
+
+.outliner__column {
+    min-height: 20px;
+    align-self: stretch;
+    -unity-text-align: middle-left;
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+}
+
+.outliner__column--type, .outliner__type {
+    min-height: 20px;
+    align-self: stretch;
+    -unity-text-align: middle-left;
+    width: 48px;
+    min-width: 48px;
+}
+
+.outliner__column--eye {
+    width: 22px;
+}
+
+.outliner__list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.outliner__row {
+    flex-grow: 1;
+    align-self: stretch;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 4px 0 6px;
+}
+
+.outliner__icon {
+    width: 18px;
+    font-size: 12px;
+    padding: 0;
+    margin-right: 4px;
+    color: rgb(170, 170, 170);
+    -unity-text-align: middle-center;
+}
+
+.outliner__label {
+    min-height: 20px;
+    align-self: stretch;
+    -unity-text-align: middle-left;
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: rgb(214, 214, 214);
+    padding: 2px 0;
+}
+
+.outliner__type {
+    font-size: 11px;
+    color: rgb(150, 150, 150);
+    padding: 2px 0;
+}
+
+.outliner__row--hidden .outliner__label, .outliner__row--hidden .outliner__icon, .outliner__row--hidden .outliner__type {
+    color: rgb(100, 100, 100);
+}
+
+.outliner__eye {
+    width: 22px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(170, 170, 170);
+    font-size: 11px;
+}
+
+.outliner__eye:hover {
+    background-color: rgb(62, 62, 66);
+    color: rgb(255, 255, 255);
+}
+
+.outliner .unity-collection-view__item--selected {
+    background-color: rgb(9, 71, 113);
+}
+
+.outliner .unity-collection-view__item:hover {
+    background-color: rgb(45, 45, 48);
+}
+
+.outliner .unity-collection-view__item--selected:hover {
+    background-color: rgb(14, 86, 135);
+}
+
+.outliner .unity-collection-view__item--selected .outliner__label,
+.outliner .unity-collection-view__item--selected .outliner__type,
+.outliner .unity-collection-view__item--selected .outliner__icon {
+    color: rgb(255, 255, 255);
+}
+
+/* 入れ子の欄（スライダーの数値欄など）は外側の行に合わせ、余白を足さない */
+.unity-base-field .unity-base-field {
+    margin: 0 0 0 6px;
+    min-height: 0;
+}
+
+/* チェックボックスは既定テーマの指定（クラス 3 つ）より強くして小さくする。折りたたみの三角は別扱い */
+.app .unity-toggle .unity-toggle__input .unity-toggle__checkmark {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+}
+
+.app .unity-foldout__toggle .unity-toggle__input .unity-toggle__checkmark {
+    width: 12px;
+    height: 12px;
+    min-width: 12px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* ドロップダウン: 高さ 22px の中に値の文字と矢印を並べる（既定の余白のままだと文字の高さが 0 になって消える） */
+.app .unity-base-popup-field__input {
+    padding: 0 6px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.app .unity-base-popup-field__text {
+    flex-grow: 1;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+    color: rgb(240, 240, 240);
+}
+
+.app .unity-base-popup-field__arrow {
+    margin: 0 0 0 4px;
+}
+
+/* チェックボックスは、オンのとき青地に白いチェック */
+.app .unity-toggle:checked .unity-toggle__input .unity-toggle__checkmark {
+    background-color: rgb(0, 120, 212);
+    border-color: rgb(0, 120, 212);
+    -unity-background-image-tint-color: rgb(255, 255, 255);
+}
+
+/* 折りたたみの三角は、開いていても地の色をつけない */
+.app .unity-foldout__toggle.unity-toggle:checked .unity-toggle__input .unity-toggle__checkmark {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    -unity-background-image-tint-color: rgb(170, 170, 170);
+}
+
+/* ワークスペースの見出しの小さなボタン（+ 追加） */
+.outliner__tool {
+    width: 24px;
+    height: 22px;
+    margin: 0 0 0 6px;
+    padding: 0;
+    border-radius: 2px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(204, 204, 204);
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.outliner__tool:hover {
+    background-color: rgb(62, 62, 66);
+    color: rgb(255, 255, 255);
+}
+
+/* 色温度のプリセット（ボタンの下の線がその色） */
+.kelvin {
+    width: 68px;
+    margin: 1px;
+}
+
+.color__head > .wrap {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* ツールチップ（アイコンだけのボタンなどにカーソルを止めると出る） */
+.tooltip {
+    position: absolute;
+    padding: 3px 7px;
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: rgb(90, 90, 96);
+    background-color: rgb(45, 45, 48);
+    color: rgb(230, 230, 230);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* 撮影範囲の外を暗くする */
+.guide-shade {
+    position: absolute;
+    background-color: rgba(0, 0, 0, 0.35);
+}
+
+/* 撮影範囲の三分割線 */
+.guide__thirds {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.guide__third--v {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: rgba(255, 255, 255, 0.35);
+}
+
+.guide__third--h {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.35);
+}
+
+/* 起動直後の画面の「最近開いたファイル」 */
+.vp-empty__recent {
+    margin-top: 14px;
+    align-self: stretch;
+}
+
+.vp-empty__recent-item {
+    -unity-text-align: middle-left;
+}
