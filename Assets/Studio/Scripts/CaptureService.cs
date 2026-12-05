@@ -24,7 +24,10 @@ namespace PosingStudio
         {
             cam = camera;
             this.stage = stage;
-            OutputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "VRoidPosingStudio");
+            // 旧名（VRoid Posing Studio）のときのフォルダがあれば、そのまま使い続ける
+            var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            var legacy = Path.Combine(pictures, "VRoidPosingStudio");
+            OutputDirectory = Directory.Exists(legacy) ? legacy : Path.Combine(pictures, "VRMPosingStudio");
         }
 
         public float TargetAspect => UseViewportSize ? cam.pixelWidth / (float)Mathf.Max(1, cam.pixelHeight) : Width / (float)Mathf.Max(1, Height);

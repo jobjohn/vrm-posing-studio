@@ -14,3 +14,6 @@
 .idea/
 *.slnx
 Thumbs.db
+
+# 内部メモ
+UI_REVIEW.md

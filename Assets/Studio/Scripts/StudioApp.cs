@@ -27,7 +27,44 @@ namespace PosingStudio
         static void Boot()
         {
             if (FindAnyObjectByType<StudioApp>() != null) return;
+            MigrateLegacyData();
             new GameObject("Posing Studio").AddComponent<StudioApp>();
+        }
+
+        /// <summary>
+        /// 旧名「VRoid Posing Studio」のときの保存データ（ポーズ・ワークスペース・前回のシーン）を新しい保存先へ写す。
+        /// 保存先は製品名で決まるので、改名だけだと前のデータが見えなくなる。新しい保存先が空のときだけ一度行う
+        /// </summary>
+        static void MigrateLegacyData()
+        {
+            try
+            {
+                var dir = Application.persistentDataPath;
+                var parent = System.IO.Path.GetDirectoryName(dir);
+                if (parent == null) return;
+                var legacy = System.IO.Path.Combine(parent, "VRoid Posing Studio");
+                if (!System.IO.Directory.Exists(legacy)) return;
+                if (File.Exists(Path.Combine(dir, "workspace.json")) || Directory.Exists(Path.Combine(dir, "Poses"))) return;
+                CopyDirectory(legacy, dir);
+                Debug.Log($"[PosingStudio] 旧保存先のデータを引き継ぎました: {legacy} -> {dir}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[PosingStudio] 旧保存先のデータを引き継げませんでした: {e.Message}");
+            }
+        }
+
+        static void CopyDirectory(string from, string to)
+        {
+            System.IO.Directory.CreateDirectory(to);
+            foreach (var f in System.IO.Directory.GetFiles(from))
+            {
+                if (f.EndsWith(".log")) continue;
+                var dest = System.IO.Path.Combine(to, System.IO.Path.GetFileName(f));
+                if (!System.IO.File.Exists(dest)) System.IO.File.Copy(f, dest);
+            }
+            foreach (var d in System.IO.Directory.GetDirectories(from))
+                CopyDirectory(d, System.IO.Path.Combine(to, System.IO.Path.GetFileName(d)));
         }
 
         public static StudioApp Instance { get; private set; }
