@@ -617,8 +617,10 @@ namespace PosingStudio
             yield return Frames(2);
 
             // 境目のドラッグでパネルの幅が変わる
-            yield return DragSplitter(app, app.UI.PanelSplitter, app.UI.ParameterPanel, -120f, "parameter panel");
-            yield return DragSplitter(app, app.UI.OutlinerSplitter, app.UI.Outliner, 80f, "outliner");
+            // ビューポートから離れる向きにドラッグすると広がる（左右の入れ替えで向きが変わる）
+            var outward = app.UI.WorkspaceOnRight ? 1f : -1f; // ワークスペース右置き: インスペクタの境目は右へ、ワークスペースの境目は左へドラッグで広がる
+            yield return DragSplitter(app, app.UI.PanelSplitter, app.UI.ParameterPanel, 120f * outward, "parameter panel");
+            yield return DragSplitter(app, app.UI.OutlinerSplitter, app.UI.Outliner, -80f * outward, "outliner");
             yield return Frames(3);
             yield return Shot("10_resized_panels");
             // テストで変えた幅は保存しない
@@ -735,7 +737,7 @@ namespace PosingStudio
             yield return MouseAt(end, false);
             yield return Frames(2);
             var w1 = panel.resolvedStyle.width;
-            Check(Mathf.Abs(w1 - w0) > Mathf.Abs(dx) * 0.6f, $"dragging splitter resizes {what} ({w0:F0} -> {w1:F0})");
+            Check(w1 - w0 > Mathf.Abs(dx) * 0.6f, $"dragging splitter resizes {what} ({w0:F0} -> {w1:F0})");
         }
 
         /// <summary>p のまわりを探して、条件に合うギズモのハンドルがある画面の位置</summary>
@@ -1192,6 +1194,9 @@ namespace PosingStudio
             yield return Shot("22_file_menu");
             app.UI.ClosePopup();
 
+            yield return LayoutAndWorkspaceFileTest(app);
+            box = app.Objects.Find(boxId);
+
             // 手を固定: 腰を下げても、手首はその場に残る（固定しないと一緒に下がる）
             {
                 var lh = m.GetBone(HumanBodyBones.LeftHand);
@@ -1314,6 +1319,80 @@ namespace PosingStudio
             app.SelectObject(box);
             yield return Frames(3);
             yield return Shot("20_object_settings");
+        }
+
+        /// <summary>左右の入れ替え（既定はワークスペースが右）と、ワークスペースファイルの保存・新規・開く・取り消し</summary>
+        static IEnumerator LayoutAndWorkspaceFileTest(StudioApp app)
+        {
+            var ui = app.UI;
+            // 床の格子: 既定で表示・表示メニューで切り替え・オーバーレイのレイヤー（撮影に写らない）
+            Check(app.Grid.Visible && app.Grid.gameObject.layer == OverlayUtil.Layer || app.Grid.Visible && app.Grid.GetComponentInChildren<MeshRenderer>().gameObject.layer == OverlayUtil.Layer,
+                "the floor grid guide is shown by default on the overlay layer");
+            yield return Shot("28a_grid_guide");
+            ui.MenuBar.OpenByTitle("表示");
+            yield return Frames(2);
+            Check(ui.MenuBar.Invoke("床の格子（撮影には写らない）") && !app.Grid.Visible, "the view menu hides the floor grid");
+            ui.MenuBar.OpenByTitle("表示");
+            yield return Frames(2);
+            Check(ui.MenuBar.Invoke("床の格子（撮影には写らない）") && app.Grid.Visible, "the view menu shows the floor grid again");
+
+            Check(ui.WorkspaceOnRight && ui.ParameterPanel.worldBound.xMax < ui.Outliner.worldBound.xMin,
+                $"by default the workspace is on the right and the inspector on the left ({ui.ParameterPanel.worldBound.xMax:F0} < {ui.Outliner.worldBound.xMin:F0})");
+            ui.MenuBar.OpenByTitle("表示");
+            yield return Frames(2);
+            CheckTextFit("view menu");
+            Check(ui.MenuBar.Invoke("ワークスペースを左・インスペクタを右に置く") && !ui.WorkspaceOnRight, "the view menu moves the workspace to the left");
+            yield return Frames(3);
+            Check(ui.Outliner.worldBound.xMax < ui.ParameterPanel.worldBound.xMin, "after swapping, the workspace is left of the inspector");
+            yield return Shot("28_layout_classic");
+            // 入れ替えた後も、境目のドラッグはビューポートから離れる向きで広がる
+            yield return DragSplitter(app, ui.PanelSplitter, ui.ParameterPanel, -120f, "parameter panel (swapped)");
+            yield return DragSplitter(app, ui.OutlinerSplitter, ui.Outliner, 80f, "outliner (swapped)");
+            PlayerPrefs.DeleteKey("ui.panelWidth");
+            PlayerPrefs.DeleteKey("ui.outlinerWidth");
+            ui.ParameterPanel.style.width = StyleKeyword.Null;
+            ui.Outliner.style.width = StyleKeyword.Null;
+            ui.MenuBar.OpenByTitle("表示");
+            yield return Frames(2);
+            Check(ui.MenuBar.Invoke("ワークスペースを右・インスペクタを左に置く") && ui.WorkspaceOnRight, "the view menu puts the workspace back on the right");
+            yield return Frames(3);
+            Check(ui.ParameterPanel.worldBound.xMax < ui.Outliner.worldBound.xMin, "the workspace is on the right again");
+
+            // ワークスペースファイル: 保存 → 新しいワークスペース → 開く → 取り消し
+            var wsPath = Path.Combine(outDir, "テスト舞台." + StudioApp.WorkspaceExtension);
+            if (File.Exists(wsPath)) File.Delete(wsPath);
+            var count0 = app.Objects.Items.Count;
+            var key0 = app.Stage.KeyIntensity;
+            Check(count0 > 0, $"there are objects to save ({count0})");
+            Check(app.SaveWorkspaceFile(wsPath) && File.Exists(wsPath) && app.CurrentWorkspacePath == wsPath, "the workspace is saved to a file");
+            Check(ui.Outliner.TitleText == "テスト舞台", $"the workspace header shows the file name ({ui.Outliner.TitleText})");
+            app.Stage.KeyIntensity = key0 + 0.7f;
+            app.Stage.Apply();
+            app.NewWorkspace();
+            yield return Frames(2);
+            Check(app.Objects.Items.Count == 0 && Mathf.Abs(app.Stage.KeyIntensity - 1f) < 1e-4f && app.CurrentWorkspacePath == null && ui.Outliner.TitleText == "ワークスペース",
+                $"new workspace clears objects and lights ({app.Objects.Items.Count} objects, key {app.Stage.KeyIntensity:F2})");
+            Check(app.OpenWorkspace(wsPath), "the workspace file opens");
+            yield return Frames(3);
+            Check(app.Objects.Items.Count == count0 && Mathf.Abs(app.Stage.KeyIntensity - key0) < 1e-4f && app.CurrentWorkspacePath == wsPath,
+                $"opening the workspace brings back the objects and lights ({app.Objects.Items.Count} objects, key {app.Stage.KeyIntensity:F2})");
+            yield return Shot("29_workspace_opened");
+            yield return Keys(Key.LeftCtrl, Key.Z);
+            Check(app.Objects.Items.Count == 0, $"undo goes back to before opening the workspace ({app.Objects.Items.Count})");
+            app.OpenWorkspace(wsPath);
+            yield return Frames(2);
+            // ワークスペースファイルではないものは開かない（今の物体はそのまま）
+            var badPath = Path.Combine(outDir, "壊れた." + StudioApp.WorkspaceExtension);
+            File.WriteAllText(badPath, "{\"hello\":1}");
+            Check(!app.OpenWorkspace(badPath) && ui.IsModalOpen && app.Objects.Items.Count == count0, "a broken workspace file is refused and the objects stay");
+            ui.CloseModal(false);
+            // ファイルメニューにワークスペースの項目がある（文字が見切れない）
+            ui.MenuBar.OpenByTitle("ファイル");
+            yield return Frames(2);
+            CheckTextFit("file menu");
+            yield return Shot("30_file_menu_workspace");
+            ui.ClosePopup();
+            yield return Frames(2);
         }
 
         /// <summary>エフェクト: 種類ごとに粒が出る・右手に火球・手を動かすと付いてくる・保存して戻せる・止められる・取り消せる</summary>

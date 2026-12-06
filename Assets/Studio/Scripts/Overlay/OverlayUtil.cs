@@ -25,6 +25,43 @@ namespace PosingStudio
         public static Mesh Sphere => sphere != null ? sphere : sphere = PrimitiveMesh(PrimitiveType.Sphere);
         public static Mesh Cube => cube != null ? cube : cube = PrimitiveMesh(PrimitiveType.Cube);
 
+        static Mesh cone;
+
+        /// <summary>底面が z = -0.5（直径 1）、先端が z = +0.5 の円錐（矢印の先）</summary>
+        public static Mesh Cone => cone != null ? cone : cone = BuildCone(20);
+
+        static Mesh BuildCone(int segments)
+        {
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var normals = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (var i = 0; i < segments; i++)
+            {
+                var a0 = i * Mathf.PI * 2f / segments;
+                var a1 = (i + 1) * Mathf.PI * 2f / segments;
+                var p0 = new Vector3(Mathf.Cos(a0) * 0.5f, Mathf.Sin(a0) * 0.5f, -0.5f);
+                var p1 = new Vector3(Mathf.Cos(a1) * 0.5f, Mathf.Sin(a1) * 0.5f, -0.5f);
+                var apex = new Vector3(0f, 0f, 0.5f);
+                // 側面
+                var n = Vector3.Cross(p1 - p0, apex - p0).normalized;
+                var b = verts.Count;
+                verts.Add(p0); verts.Add(apex); verts.Add(p1);
+                normals.Add(n); normals.Add(n); normals.Add(n);
+                tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+                // 底面
+                b = verts.Count;
+                verts.Add(new Vector3(0f, 0f, -0.5f)); verts.Add(p0); verts.Add(p1);
+                normals.Add(Vector3.back); normals.Add(Vector3.back); normals.Add(Vector3.back);
+                tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+            }
+            var mesh = new Mesh { name = "OverlayCone" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         static Mesh PrimitiveMesh(PrimitiveType type)
         {
             var go = GameObject.CreatePrimitive(type);

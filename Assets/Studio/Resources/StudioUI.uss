@@ -289,6 +289,13 @@ Label {
     padding-top: 2px;
 }
 
+/* 左右入れ替え（タブが左端・インスペクタが左）のときは、タブの線をインスペクタ側（右）に引く */
+.body--swapped .rail {
+    border-left-width: 0;
+    border-right-width: 1px;
+    border-right-color: rgb(56, 56, 60);
+}
+
 .rail__tab {
     height: 46px;
     margin: 0;
@@ -1025,6 +1032,11 @@ Label {
     font-size: 12px;
     -unity-font-style: bold;
     color: rgb(240, 240, 240);
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .outliner__count {
