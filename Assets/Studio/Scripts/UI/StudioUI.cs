@@ -1863,6 +1863,7 @@ namespace PosingStudio
                 sep,
                 new MenuEntry("ボーン", "H", app.ToggleBones, null, () => app.Handles.ShowBones),
                 new MenuEntry("指のボーン", null, app.ToggleFingers, null, () => app.Handles.ShowFingers),
+                new MenuEntry("床の格子（撮影には写らない）", null, app.ToggleGrid, null, () => app.Grid.Visible),
                 new MenuEntry("撮影範囲の枠", "B", ToggleGuide, null, () => ShowGuide),
                 sep,
                 new MenuEntry("ワークスペース", null, () => SetOutlinerVisible(!OutlinerVisible), null, () => OutlinerVisible),

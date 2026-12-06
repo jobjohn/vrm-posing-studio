@@ -162,6 +162,9 @@ namespace PosingStudio
             floorMaterial.SetFloat("_ShadowStrength", Shadows ? FloorShadowStrength : 0f);
         }
 
+        /// <summary>床の高さ（ワールド）</summary>
+        public float FloorHeight => floorQuad != null ? floorQuad.position.y : 0f;
+
         public void SetFloorHeight(float y)
         {
             var p = floorQuad.localPosition;

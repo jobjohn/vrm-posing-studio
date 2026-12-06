@@ -46,6 +46,8 @@ namespace PosingStudio
         public bool ShowRings;
         /// <summary>移動矢印と中央の四角（IK・腰の移動）を出す</summary>
         public bool ShowArrows;
+        /// <summary>矢印の先の形。移動は円錐（既定）、拡大縮小は四角</summary>
+        public bool ScaleTips;
         /// <summary>ひじ・ひざの向きのハンドルを出す</summary>
         public bool ShowSwivel;
         public Vector3 Position;
@@ -65,6 +67,7 @@ namespace PosingStudio
         LineRenderer[] arrows;
         Material[] arrowMaterials;
         Transform[] tips;
+        MeshFilter[] tipMeshes;
         Transform center;
         Material centerMaterial;
         LineRenderer swivelLine;
@@ -96,13 +99,15 @@ namespace PosingStudio
             arrows = new LineRenderer[3];
             arrowMaterials = new Material[3];
             tips = new Transform[3];
+            tipMeshes = new MeshFilter[3];
             var arrowColors = new[] { X, Y, Z };
             for (var i = 0; i < 3; i++)
             {
                 arrowMaterials[i] = OverlayUtil.CreateMaterial(arrowColors[i], false, false);
                 arrows[i] = OverlayUtil.CreateLine("Arrow" + i, transform, arrowMaterials[i], false);
                 arrows[i].positionCount = 2;
-                tips[i] = OverlayUtil.CreateMeshObject("Tip" + i, transform, OverlayUtil.Cube, arrowMaterials[i]).transform;
+                tips[i] = OverlayUtil.CreateMeshObject("Tip" + i, transform, OverlayUtil.Cone, arrowMaterials[i]).transform;
+                tipMeshes[i] = tips[i].GetComponent<MeshFilter>();
             }
             centerMaterial = OverlayUtil.CreateMaterial(new Color(1f, 1f, 1f, 0.6f), false, false);
             center = OverlayUtil.CreateMeshObject("Center", transform, OverlayUtil.Cube, centerMaterial).transform;
@@ -190,8 +195,23 @@ namespace PosingStudio
                 var hot = Hot(GizmoHandle.MoveX + i);
                 arrows[i].widthMultiplier = width * (hot ? 5f : 3f);
                 arrowMaterials[i].SetColor("_Color", hot ? Highlight : new[] { X, Y, Z }[i]);
-                tips[i].SetPositionAndRotation(end, ArrowRotation);
-                tips[i].localScale = Vector3.one * width * (hot ? 14f : 11f);
+                var size = width * (hot ? 14f : 11f);
+                if (ScaleTips)
+                {
+                    // 拡大縮小: 先端に四角
+                    tipMeshes[i].sharedMesh = OverlayUtil.Cube;
+                    tips[i].SetPositionAndRotation(end, ArrowRotation);
+                    tips[i].localScale = Vector3.one * size;
+                }
+                else
+                {
+                    // 移動: 線の先に円錐（底面を線の端に置き、外向きにとがらせる）
+                    var axis = ArrowAxis(i);
+                    var length = size * 2f;
+                    tipMeshes[i].sharedMesh = OverlayUtil.Cone;
+                    tips[i].SetPositionAndRotation(end + axis * length * 0.5f, Quaternion.LookRotation(axis));
+                    tips[i].localScale = new Vector3(size * 0.95f, size * 0.95f, length);
+                }
             }
             center.gameObject.SetActive(move);
             if (move)

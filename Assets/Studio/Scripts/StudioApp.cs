@@ -74,6 +74,8 @@ namespace PosingStudio
         public StudioStage Stage { get; private set; }
         public BoneHandles Handles { get; private set; }
         public TransformGizmo Gizmo { get; private set; }
+        /// <summary>ビューポートの床の格子（撮影には写らない）</summary>
+        public GridGuide Grid { get; private set; }
         public CaptureService Capture { get; private set; }
         public StudioUI UI { get; private set; }
         public UndoStack History { get; private set; }
@@ -170,6 +172,8 @@ namespace PosingStudio
             Handles.Initialize(Camera);
             Gizmo = new GameObject("Gizmo").AddComponent<TransformGizmo>();
             Gizmo.Initialize(Camera);
+            Grid = overlay.AddComponent<GridGuide>();
+            Grid.Initialize(() => Stage.FloorHeight);
             Markers = overlay.AddComponent<SceneObjectMarkers>();
             Markers.Initialize(Camera, Objects);
             LightGuides = overlay.AddComponent<StageLightGuides>();
@@ -646,6 +650,7 @@ namespace PosingStudio
             PinFeet = PlayerPrefs.GetInt("view.pinFeet", 1) == 1;
             PinHands = PlayerPrefs.GetInt("view.pinHands", 0) == 1;
             UI.ShowGuide = PlayerPrefs.GetInt("view.guide", 1) == 1;
+            Grid.Visible = PlayerPrefs.GetInt("view.grid", 1) == 1;
             UI.SetOutlinerVisible(PlayerPrefs.GetInt("view.outliner", 1) == 1);
             UI.SetPanelVisible(PlayerPrefs.GetInt("view.panel", 1) == 1);
             UI.SetWorkspaceOnRight(PlayerPrefs.GetInt("view.workspaceRight", 1) == 1);
@@ -662,6 +667,7 @@ namespace PosingStudio
             PlayerPrefs.SetInt("view.pinFeet", PinFeet ? 1 : 0);
             PlayerPrefs.SetInt("view.pinHands", PinHands ? 1 : 0);
             PlayerPrefs.SetInt("view.guide", UI.ShowGuide ? 1 : 0);
+            PlayerPrefs.SetInt("view.grid", Grid.Visible ? 1 : 0);
             PlayerPrefs.SetInt("view.outliner", UI.OutlinerVisible ? 1 : 0);
             PlayerPrefs.SetInt("view.panel", UI.PanelVisible ? 1 : 0);
             PlayerPrefs.SetInt("view.workspaceRight", UI.WorkspaceOnRight ? 1 : 0);
@@ -673,6 +679,13 @@ namespace PosingStudio
             Handles.ShowBones = !Handles.ShowBones;
             SaveViewPrefs();
             SelectionChanged?.Invoke();
+        }
+
+        public void ToggleGrid()
+        {
+            Grid.Visible = !Grid.Visible;
+            SaveViewPrefs();
+            SetStatus(Grid.Visible ? "床の格子を表示しました（撮影には写りません）" : "床の格子を隠しました");
         }
 
         public void ToggleFingers()

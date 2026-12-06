@@ -1325,6 +1325,17 @@ namespace PosingStudio
         static IEnumerator LayoutAndWorkspaceFileTest(StudioApp app)
         {
             var ui = app.UI;
+            // 床の格子: 既定で表示・表示メニューで切り替え・オーバーレイのレイヤー（撮影に写らない）
+            Check(app.Grid.Visible && app.Grid.gameObject.layer == OverlayUtil.Layer || app.Grid.Visible && app.Grid.GetComponentInChildren<MeshRenderer>().gameObject.layer == OverlayUtil.Layer,
+                "the floor grid guide is shown by default on the overlay layer");
+            yield return Shot("28a_grid_guide");
+            ui.MenuBar.OpenByTitle("表示");
+            yield return Frames(2);
+            Check(ui.MenuBar.Invoke("床の格子（撮影には写らない）") && !app.Grid.Visible, "the view menu hides the floor grid");
+            ui.MenuBar.OpenByTitle("表示");
+            yield return Frames(2);
+            Check(ui.MenuBar.Invoke("床の格子（撮影には写らない）") && app.Grid.Visible, "the view menu shows the floor grid again");
+
             Check(ui.WorkspaceOnRight && ui.ParameterPanel.worldBound.xMax < ui.Outliner.worldBound.xMin,
                 $"by default the workspace is on the right and the inspector on the left ({ui.ParameterPanel.worldBound.xMax:F0} < {ui.Outliner.worldBound.xMin:F0})");
             ui.MenuBar.OpenByTitle("表示");
