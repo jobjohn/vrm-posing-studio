@@ -6,6 +6,10 @@ Shader "PosingStudio/Overlay"
         _Color ("Color", Color) = (1, 1, 1, 1)
         _Shade ("Shade", Range(0, 1)) = 1
         _UseVertexColor ("Use Vertex Color", Float) = 0
+        // 8 = Always（常に手前）。吸着の点のように体に隠れてほしいものは 4 = LEqual
+        _ZTest ("ZTest", Float) = 8
+        // 0 = Off（両面）。吸着の点は 2 = Back（面の裏側から見たら描かない。片面だけの髪の裏など）
+        _Cull ("Cull", Float) = 0
     }
     SubShader
     {
@@ -16,8 +20,8 @@ Shader "PosingStudio/Overlay"
             Tags { "LightMode" = "SRPDefaultUnlit" }
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
-            ZTest Always
-            Cull Off
+            ZTest [_ZTest]
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert

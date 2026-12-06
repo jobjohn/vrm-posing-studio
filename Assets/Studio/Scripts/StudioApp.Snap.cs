@@ -4,23 +4,159 @@ using UnityEngine;
 namespace PosingStudio
 {
     /// <summary>
-    /// 吸着: 手（指）か足を選んでいるときに、体や物体の面をクリックすると、そこへ手のひら・足の裏を当てる。
+    /// 吸着: 手（指）・足・物体を選んで「吸着」（V）を押すと、吸着できる面に黄色い点が出る。点の出ている面をクリックすると、
+    /// 手のひら・足の裏・物体の底をそこへ当てる（1 回付けたら終わり。Esc でやめる）。Ctrl+クリックなら、ボタンなしでもその場で吸着。
     /// 手は指を 1 本ずつ曲げて、指先が面に触れるところで止める（腰・肩・頭などの丸みに沿う）
     /// </summary>
     public sealed partial class StudioApp
     {
-        /// <summary>吸着モード（V）。オンの間は、面のクリックで選んでいる手足を吸着する。Ctrl+クリックならモードなしでも吸着</summary>
-        public bool SnapMode { get; private set; }
+        /// <summary>吸着先を選んでいる最中（吸着ボタンか V で始まり、面をクリックするか Esc で終わる）</summary>
+        public bool SnapPicking { get; private set; }
         /// <summary>最後に吸着した面の点（自動テスト用）</summary>
         public Vector3 LastSnapPoint { get; private set; }
+        /// <summary>手を吸着するとき、手の向きを腕（前腕）の向きに合わせる。オフなら今の手の向きのまま面に沿わせる</summary>
+        public bool SnapAlignHand { get; private set; } = true;
 
+        // 吸着先を選んでいる間は、モデルの形（ポーズ）は変わらないので、1 回焼いたものを使い回す
+        ModelSurface pickSurface;
+        SceneObject pickObject;
+        HumanBodyBones? pickLimb;
+        float pickBuiltAt;
+
+        /// <summary>吸着ボタン・V: 選んでいるものの吸着先を選び始める（選んでいる最中ならやめる）</summary>
         public void ToggleSnapMode()
         {
-            SnapMode = !SnapMode;
-            SetStatus(SnapMode
-                ? "吸着モード: 手か足を選んで体や物体の面をクリックすると手のひら・足の裏が、物体を選んでクリックするとその物体が、そこに付きます（V でやめる）"
-                : "吸着モードをやめました");
+            if (SnapPicking)
+            {
+                EndSnapPick();
+                SetStatus("吸着をやめました");
+                return;
+            }
+            BeginSnapPick();
+        }
+
+        public void BeginSnapPick()
+        {
+            if (!CanSnap)
+            {
+                SetStatus("吸着するもの（手・指・足・つま先か、追加した物体）を選んでから「吸着」を押してください");
+                return;
+            }
+            SnapPicking = true;
+            pickObject = SnapObjectTarget;
+            pickLimb = pickObject == null ? SnapLimb : null;
+            pickSurface = Model != null ? ModelSurface.Build(Model) : null;
+            ShowSnapDots();
+            var what = pickObject != null ? pickObject.Name : LimbName(pickLimb.Value);
+            SetStatus($"{what}の吸着先をクリックしてください（黄色い点の出ている面に付きます。Esc でやめる）");
             SelectionChanged?.Invoke();
+        }
+
+        public void EndSnapPick()
+        {
+            if (!SnapPicking) return;
+            SnapPicking = false;
+            pickSurface = null;
+            pickObject = null;
+            pickLimb = null;
+            SnapDots.Hide();
+            SelectionChanged?.Invoke();
+        }
+
+        public void ToggleSnapAlignHand()
+        {
+            SnapAlignHand = !SnapAlignHand;
+            SaveViewPrefs();
+            SetStatus(SnapAlignHand ? "手を吸着するとき、手の向きを腕の向きに合わせます" : "手を吸着するとき、今の手の向きのまま面に沿わせます");
+            SelectionChanged?.Invoke();
+        }
+
+        /// <summary>手を吸着するときの向きの設定（設定ファイルから）</summary>
+        public void SetSnapAlignHand(bool on) => SnapAlignHand = on;
+
+        static string LimbName(HumanBodyBones l) => IsHand(l) ? (l == HumanBodyBones.LeftHand ? "左手" : "右手") : (l == HumanBodyBones.LeftFoot ? "左足" : "右足");
+
+        /// <summary>吸着先を選んでいる間に、選んでいるものが変わったらやめる（毎フレーム）</summary>
+        void UpdateSnapPick(Vector2 mouse, bool overUI)
+        {
+            if (!SnapPicking) return;
+            var limb = pickObject == null ? SnapLimb : null;
+            if (SnapObjectTarget != pickObject || limb != pickLimb)
+            {
+                EndSnapPick();
+                return;
+            }
+            // 髪や服の揺れ物は少しずつ動くので、点と面を 1 秒ごとに焼き直す
+            if (Time.unscaledTime - pickBuiltAt > 1f && Model != null)
+            {
+                pickSurface = ModelSurface.Build(Model);
+                ShowSnapDots();
+            }
+            // カーソルの下の吸着先に、大きめの丸を出す
+            if (!overUI && FindSnapTarget(Camera.ScreenPointToRay(mouse), pickSurface, out var h)) SnapDots.SetCursor(h.Point, h.Normal);
+            else SnapDots.HideCursor();
+        }
+
+        /// <summary>吸着できる面（体と、選んでいるもの以外の物体）に点を並べる</summary>
+        void ShowSnapDots()
+        {
+            var points = new System.Collections.Generic.List<Vector3>();
+            var normals = new System.Collections.Generic.List<Vector3>();
+            var s = Model != null ? Model.HipsHeight / IkTarget.ReferenceHipsHeight : 1f;
+            if (pickSurface != null)
+            {
+                var limb = pickLimb;
+                pickSurface.Sample(0.028f * s, limb.HasValue ? b => InLimb(limb.Value, b) : (Func<HumanBodyBones?, bool>)null, points, normals);
+            }
+            foreach (var o in Objects.Items)
+            {
+                if (o == pickObject || !o.Data.visible || o.Filter == null || o.Filter.sharedMesh == null || o.Collider == null || !o.Collider.enabled) continue;
+                ModelSurface.SampleMesh(o.Filter.sharedMesh, o.Transform.localToWorldMatrix, 0.04f * s, 2500, points, normals);
+            }
+            SnapDots.Show(points, normals, 0.0045f * s);
+            pickBuiltAt = Time.unscaledTime;
+        }
+
+        struct SnapTarget
+        {
+            public Vector3 Point;
+            public Vector3 Normal;
+            /// <summary>体の面ならそこに効いているボーン、物体の面ならその物体が付いているボーン</summary>
+            public HumanBodyBones? Bone;
+            public string What;
+        }
+
+        /// <summary>光線の先の吸着先（体の面と物体の面の手前の方）。手足は自分の腕・脚に、物体は自分自身には付けない</summary>
+        bool FindSnapTarget(Ray ray, ModelSurface surface, out SnapTarget target)
+        {
+            target = default;
+            var obj = SnapObjectTarget;
+            var limb = obj == null ? SnapLimb : null;
+            if (obj == null && !limb.HasValue) return false;
+            Func<HumanBodyBones?, bool> skip = limb.HasValue ? b => InLimb(limb.Value, b) : (Func<HumanBodyBones?, bool>)null;
+            var bodyHit = default(ModelSurface.Hit);
+            var hasBody = surface != null && surface.Raycast(ray, 1000f, skip, out bodyHit);
+            var other = Objects.Raycast(ray, obj, out var objHit);
+            if (other != null && (!hasBody || objHit.distance < bodyHit.Distance))
+            {
+                target = new SnapTarget
+                {
+                    Point = objHit.point,
+                    Normal = objHit.normal,
+                    Bone = other.Data.IsAttached ? other.Data.AttachedBone : (HumanBodyBones?)null,
+                    What = other.Name,
+                };
+                return true;
+            }
+            if (!hasBody) return false;
+            target = new SnapTarget
+            {
+                Point = bodyHit.Point,
+                Normal = bodyHit.Normal,
+                Bone = bodyHit.Bone ?? HumanBodyBones.Hips,
+                What = bodyHit.Bone.HasValue ? BoneInfo.DisplayName(bodyHit.Bone.Value) : "体",
+            };
+            return true;
         }
 
         /// <summary>吸着させる手足（指を選んでいればその手、つま先ならその足）。どちらでもなければ null</summary>
@@ -67,44 +203,28 @@ namespace PosingStudio
         /// <summary>吸着できるものを選んでいるか（手足か、ライト以外の物体）</summary>
         public bool CanSnap => SnapLimb.HasValue || SnapObjectTarget != null;
 
+        /// <summary>光線の先の面に、選んでいる手足か物体を吸着する。当たる面がなければ false。吸着先を選んでいる最中なら、付けたら終わる</summary>
         public bool SnapSelected(Ray ray)
         {
-            if (SnapObjectTarget != null) return SnapObject(SnapObjectTarget, ray);
-            var limb = SnapLimb;
-            if (!limb.HasValue) return false;
-            var l = limb.Value;
-            var surface = ModelSurface.Build(Model);
-            Func<HumanBodyBones?, bool> skip = b => InLimb(l, b);
-
-            // 体の面と物体の面の、手前の方
-            var hasBody = surface.Raycast(ray, 1000f, skip, out var bodyHit);
-            var obj = Objects.Raycast(ray, out var objHit);
-            Vector3 point, normal;
-            string what;
-            if (obj != null && (!hasBody || objHit.distance < bodyHit.Distance))
+            var surface = SnapPicking ? pickSurface : Model != null ? ModelSurface.Build(Model) : null;
+            if (!FindSnapTarget(ray, surface, out var t)) return false;
+            LastSnapPoint = t.Point;
+            var obj = SnapObjectTarget;
+            if (obj != null) SnapObject(obj, t);
+            else
             {
-                point = objHit.point;
-                normal = objHit.normal;
-                what = obj.Name;
+                var l = SnapLimb.Value;
+                Func<HumanBodyBones?, bool> skip = b => InLimb(l, b);
+                History.Record(null, "吸着");
+                PinFeetNow();
+                var s = Model.HipsHeight / IkTarget.ReferenceHipsHeight;
+                if (IsHand(l)) PlaceHand(l, t.Point, t.Normal, s, surface.Near(t.Point, 0.35f * s), skip);
+                else PlaceFoot(l, t.Point, t.Normal);
+                SolvePins();
+                NotifyPose();
+                SetStatus($"{LimbName(l)}を「{t.What}」に吸着しました（Ctrl+Z で戻せます）");
             }
-            else if (hasBody)
-            {
-                point = bodyHit.Point;
-                normal = bodyHit.Normal;
-                what = bodyHit.Bone.HasValue ? BoneInfo.DisplayName(bodyHit.Bone.Value) : "体";
-            }
-            else return false;
-
-            LastSnapPoint = point;
-            History.Record(null, "吸着");
-            PinFeetNow();
-            var s = Model.HipsHeight / IkTarget.ReferenceHipsHeight;
-            if (IsHand(l)) PlaceHand(l, point, normal, s, surface.Near(point, 0.35f * s), skip);
-            else PlaceFoot(l, point, normal);
-            SolvePins();
-            NotifyPose();
-            var limbName = IsHand(l) ? (l == HumanBodyBones.LeftHand ? "左手" : "右手") : (l == HumanBodyBones.LeftFoot ? "左足" : "右足");
-            SetStatus($"{limbName}を「{what}」に吸着しました（Ctrl+Z で戻せます）");
+            EndSnapPick();
             return true;
         }
 
@@ -112,31 +232,12 @@ namespace PosingStudio
         /// 物体を面に置く: 物体の上（ローカル +Y）を面の外向きにそろえ、形の底の真ん中が当たった点に来るようにする。
         /// 体の面ならそこに一番効いているボーンに付け（ポーズを変えても一緒に動く）、ほかの物体の面ならその物体と同じボーンに付ける
         /// </summary>
-        bool SnapObject(SceneObject o, Ray ray)
+        void SnapObject(SceneObject o, SnapTarget t)
         {
-            var hasBody = false;
-            var bodyHit = default(ModelSurface.Hit);
-            if (Model != null) hasBody = ModelSurface.Build(Model).Raycast(ray, 1000f, _ => false, out bodyHit);
-            var other = Objects.Raycast(ray, o, out var objHit);
-            Vector3 point, normal;
-            HumanBodyBones? bone;
-            string what;
-            if (other != null && (!hasBody || objHit.distance < bodyHit.Distance))
-            {
-                point = objHit.point;
-                normal = objHit.normal;
-                bone = other.Data.IsAttached ? other.Data.AttachedBone : (HumanBodyBones?)null;
-                what = other.Name;
-            }
-            else if (hasBody)
-            {
-                point = bodyHit.Point;
-                normal = bodyHit.Normal;
-                bone = bodyHit.Bone ?? HumanBodyBones.Hips;
-                what = bodyHit.Bone.HasValue ? BoneInfo.DisplayName(bodyHit.Bone.Value) : "体";
-            }
-            else return false;
-
+            var point = t.Point;
+            var normal = t.Normal;
+            var bone = t.Bone;
+            var what = t.What;
             Transform boneT = null;
             if (bone.HasValue && (Model == null || !Model.TryGetBone(bone.Value, out boneT))) bone = null;
 
@@ -165,7 +266,6 @@ namespace PosingStudio
             SetStatus(bone.HasValue
                 ? $"{o.Name} を「{what}」に吸着しました（{BoneInfo.DisplayName(bone.Value)}と一緒に動きます。Ctrl+Z で戻せます）"
                 : $"{o.Name} を「{what}」に吸着しました（Ctrl+Z で戻せます）");
-            return true;
         }
 
         /// <summary>手のひらを面に当て、指を面に沿わせる</summary>
@@ -182,24 +282,41 @@ namespace PosingStudio
             hp.spread = 0.15f;
             Model.ApplyHand(left, hp);
 
-            var palm = t.rotation * Vector3.down;
+            var start = t.rotation;
             // VRM は +Z を向くので、左手の指は -X 側
-            var fingers = t.rotation * (left ? Vector3.left : Vector3.right);
-            // 手のひらを面へ向け、指の向きは今の向きを面に沿わせたもの
-            var q1 = Quaternion.FromToRotation(palm, -normal);
-            var f1 = q1 * fingers;
+            var fingers = start * (left ? Vector3.left : Vector3.right);
+            // 指の向き: まず今の向きを面に沿わせたもの
             var fd = Vector3.ProjectOnPlane(fingers, normal);
             if (fd.sqrMagnitude < 1e-4f) fd = Vector3.ProjectOnPlane(Vector3.down, normal);
             if (fd.sqrMagnitude < 1e-4f) fd = Vector3.ProjectOnPlane(Model.Root.forward, normal);
-            var q2 = Quaternion.FromToRotation(Vector3.ProjectOnPlane(f1, normal), fd);
-            var rotation = q2 * q1 * t.rotation;
 
             // 手のひらの中心（手首と中指の付け根の間）が面の少し上に来るよう、手首を置く
             var palmThickness = 0.02f * s;
-            var wrist = point + normal * palmThickness - fd.normalized * (palmLength * 0.55f);
+            var rotation = PalmOn(start, left, normal, fd);
             t.rotation = rotation;
-            MoveEffector(hand, wrist);
+            MoveEffector(hand, point + normal * palmThickness - fd.normalized * (palmLength * 0.55f));
             t.rotation = rotation;
+
+            // 腕に合わせる: 指の向きを、前腕（ひじ → 手首）の向きを面に沿わせたものにする（手首が不自然に折れないように）。
+            // 手首の位置で腕の向きが変わるので、2 回繰り返して落ち着かせる
+            var elbow = Model.GetBone(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            for (var iter = 0; iter < 2 && SnapAlignHand && elbow != null; iter++)
+            {
+                var forearm = t.position - elbow.position;
+                var along = Vector3.ProjectOnPlane(forearm, normal);
+                // 前腕が面にほぼ垂直（面を真上から押す）なら、肩から手首の向きで決める
+                if (along.sqrMagnitude < forearm.sqrMagnitude * 0.04f)
+                {
+                    var shoulder = Model.GetBone(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                    if (shoulder != null) along = Vector3.ProjectOnPlane(t.position - shoulder.position, normal);
+                }
+                if (along.sqrMagnitude < 1e-6f) break;
+                fd = along.normalized;
+                rotation = PalmOn(start, left, normal, fd);
+                t.rotation = rotation;
+                MoveEffector(hand, point + normal * palmThickness - fd * (palmLength * 0.55f));
+                t.rotation = rotation;
+            }
 
             // 手のひらの真下の面に合わせて、めり込み・浮きを直す（クリックした点と手のひらの中心は少しずれるため）
             if (middle != null)
@@ -244,6 +361,17 @@ namespace PosingStudio
                 hp.curl[f] = touchCurl ?? (aboveG < 0.05f * s ? aboveC : penG > float.MinValue && aboveG == float.MaxValue ? penC : chosen);
                 Model.ApplyHand(left, hp);
             }
+        }
+
+        /// <summary>手のひら（手首の下側）を面へ向け、指（手首から中指の付け根）を fd へ向けた手の回転</summary>
+        static Quaternion PalmOn(Quaternion current, bool left, Vector3 normal, Vector3 fd)
+        {
+            var palm = current * Vector3.down;
+            var fingers = current * (left ? Vector3.left : Vector3.right);
+            var q1 = Quaternion.FromToRotation(palm, -normal);
+            var f1 = Vector3.ProjectOnPlane(q1 * fingers, normal);
+            var q2 = Quaternion.FromToRotation(f1, Vector3.ProjectOnPlane(fd, normal));
+            return q2 * q1 * current;
         }
 
         /// <summary>tip から面までの距離（面の外なら正、めり込んでいれば負）。真下に面がなければ null</summary>

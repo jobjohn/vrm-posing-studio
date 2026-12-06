@@ -125,7 +125,7 @@ namespace PosingStudio
             items.Add(new Item { Kind = Kind.Floor, Icon = Icons.Grid, Label = "床", Type = "床" });
             foreach (var o in app.Objects.Items)
             {
-                items.Add(new Item { Kind = Kind.Object, Obj = o, Icon = o.IsLight ? (o.Data.kind == SceneObjectKind.DirectionalLight ? Icons.Sun : Icons.Bulb) : o.IsEffect ? Icons.Effect : Icons.Layers, Label = o.Name, Type = o.IsLight ? "ライト" : o.IsEffect ? "エフェクト" : "ステージ" });
+                items.Add(new Item { Kind = Kind.Object, Obj = o, Icon = o.IsLight ? (o.Data.kind == SceneObjectKind.DirectionalLight ? Icons.Sun : Icons.Bulb) : o.IsEffect ? Icons.Effect : Icons.Layers, Label = o.Name, Type = o.IsLight ? "ライト" : o.IsEffect ? "エフェクト" : o.IsModel ? "モデル" : "ステージ" });
             }
             count.text = $"{items.Count} 個";
             list.Rebuild();
@@ -179,6 +179,8 @@ namespace PosingStudio
             row.userData = item;
             row.Q<Label>("icon").text = item.Icon;
             row.Q<Label>("label").text = item.Label;
+            // 長い名前は「…」で切れるので、カーソルを乗せると全部出す
+            row.tooltip = item.Label;
             row.Q<Label>("type").text = item.Type;
             var eye = row.Q<Button>("eye");
             eye.userData = item;

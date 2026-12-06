@@ -82,6 +82,7 @@ namespace PosingStudio
         /// <summary>追加したライト・ステージの物体</summary>
         public SceneObjects Objects { get; private set; }
         public SceneObjectMarkers Markers { get; private set; }
+        public SnapDots SnapDots { get; private set; }
         /// <summary>ライトタブを開いている間の、メイン・補助ライトの向きの目印</summary>
         public StageLightGuides LightGuides { get; private set; }
         /// <summary>選んでいる物体（ボーンの選択とはどちらか一方）</summary>
@@ -178,6 +179,8 @@ namespace PosingStudio
             Grid.Initialize(() => Stage.FloorHeight);
             Markers = overlay.AddComponent<SceneObjectMarkers>();
             Markers.Initialize(Camera, Objects);
+            SnapDots = overlay.AddComponent<SnapDots>();
+            SnapDots.Initialize();
             LightGuides = overlay.AddComponent<StageLightGuides>();
             LightGuides.Initialize(Camera, Stage,
                 () => Model != null ? Model.GetBounds().center : new Vector3(0f, 0.9f, 0f),
@@ -563,6 +566,11 @@ namespace PosingStudio
                 return;
             }
             if (UI.IsTyping) return;
+            if (SnapPicking && kb.escapeKey.wasPressedThisFrame)
+            {
+                ToggleSnapMode();
+                return;
+            }
             var ctrl = kb.ctrlKey.isPressed;
             var shift = kb.shiftKey.isPressed;
             var alt = kb.altKey.isPressed;
@@ -652,6 +660,7 @@ namespace PosingStudio
             Handles.ShowFingers = PlayerPrefs.GetInt("view.fingers", 1) == 1;
             PinFeet = PlayerPrefs.GetInt("view.pinFeet", 1) == 1;
             PinHands = PlayerPrefs.GetInt("view.pinHands", 0) == 1;
+            SetSnapAlignHand(PlayerPrefs.GetInt("view.snapAlignHand", 1) == 1);
             UI.ShowGuide = PlayerPrefs.GetInt("view.guide", 1) == 1;
             Grid.Visible = PlayerPrefs.GetInt("view.grid", 1) == 1;
             UI.SetOutlinerVisible(PlayerPrefs.GetInt("view.outliner", 1) == 1);
@@ -669,6 +678,7 @@ namespace PosingStudio
             PlayerPrefs.SetInt("view.fingers", Handles.ShowFingers ? 1 : 0);
             PlayerPrefs.SetInt("view.pinFeet", PinFeet ? 1 : 0);
             PlayerPrefs.SetInt("view.pinHands", PinHands ? 1 : 0);
+            PlayerPrefs.SetInt("view.snapAlignHand", SnapAlignHand ? 1 : 0);
             PlayerPrefs.SetInt("view.guide", UI.ShowGuide ? 1 : 0);
             PlayerPrefs.SetInt("view.grid", Grid.Visible ? 1 : 0);
             PlayerPrefs.SetInt("view.outliner", UI.OutlinerVisible ? 1 : 0);
@@ -730,7 +740,8 @@ namespace PosingStudio
 
             var overUI = UI.IsModalOpen || UI.IsPointerOverUI(pos) || !Camera.pixelRect.Contains(pos);
             // 吸着: 手足かライト以外の物体を選んでいて、吸着モードか Ctrl を押しているとき。関節の球より面のクリックを優先する
-            snapArmed = (SnapMode || ctrl) && CanSnap;
+            snapArmed = SnapPicking || (ctrl && CanSnap);
+            UpdateSnapPick(pos, overUI);
 
             // ホバー表示（ギズモ → 関節 → ライトの印 → 物体の順）
             if (drag == Drag.None)
@@ -757,7 +768,12 @@ namespace PosingStudio
                     dragStartMouse = pos;
                     pressedObject = null;
                     if (alt) drag = Drag.Orbit;
-                    else if (snapArmed && Gizmo.Hovered == GizmoHandle.None && SnapSelectedAt(pos)) drag = Drag.Snapped;
+                    else if (snapArmed && Gizmo.Hovered == GizmoHandle.None && (SnapSelectedAt(pos) || SnapPicking))
+                    {
+                        // 吸着先を選んでいる最中に面のない所を押したら、ほかの物を選ばずに、そのまま選び直してもらう
+                        if (SnapPicking) SetStatus("黄色い点の出ている面をクリックしてください（Esc でやめる）");
+                        drag = Drag.Snapped;
+                    }
                     else if (Gizmo.Hovered != GizmoHandle.None) BeginGizmoDrag(Gizmo.Hovered, pos);
                     else if (hoveredGuide >= 0)
                     {

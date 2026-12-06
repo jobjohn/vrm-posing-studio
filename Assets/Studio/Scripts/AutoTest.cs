@@ -57,7 +57,7 @@ namespace PosingStudio
                 app.UI.RefreshRecentForTest();
                 Check(shown == 1, $"the start screen lists recent files ({shown})");
             }
-            Check(app.UI.OpenButtonText == "VRM を開く", $"top bar says open before loading ({app.UI.OpenButtonText})");
+            Check(app.UI.OpenButtonText == "VRM を開く", $"model panel says open before loading ({app.UI.OpenButtonText})");
             app.Mirror();
             Check(app.UI.StatusText == "先に VRM を読み込んでください", $"actions without a model say so ({app.UI.StatusText})");
             app.UI.SelectTab(StudioUI.TabParts);
@@ -73,7 +73,7 @@ namespace PosingStudio
                 Finish();
                 yield break;
             }
-            Check(app.UI.OpenButtonText == "モデルを入れ替える…", $"top bar says replace after loading ({app.UI.OpenButtonText})");
+            Check(app.UI.OpenButtonText == "モデルを入れ替える…", $"model panel says replace after loading ({app.UI.OpenButtonText})");
             Check(app.UI.StatusText.EndsWith("を読み込みました"), $"status says loaded ({app.UI.StatusText})");
             var m = app.Model;
             Log($"model={m.DisplayName} bones={new List<HumanBodyBones>(m.AvailableBones).Count} expressions={m.ExpressionKeys.Count}");
@@ -350,7 +350,7 @@ namespace PosingStudio
             while (!reload.IsCompleted) yield return null;
             Check(reload.Result && app.Model != oldModel && app.Model != null && SamePose(carried, app.Model.Capture()), "replace with carry-over keeps the pose");
             Check(app.UI.StatusText.Contains("入れ替えました"), $"status says replaced ({app.UI.StatusText})");
-            Check(app.UI.OpenButtonText == "モデルを入れ替える…", "top bar still says replace after replacing");
+            Check(app.UI.OpenButtonText == "モデルを入れ替える…", "model panel still says replace after replacing");
             yield return Frames(5);
             yield return Shot("12_replaced");
 
@@ -1452,46 +1452,113 @@ namespace PosingStudio
             yield return Frames(2);
         }
 
-        /// <summary>吸着: 左手を左の腰の面に付ける（手のひらが面に触れ、指が曲がる）・取り消しで戻る・V でモード切り替え</summary>
+        /// <summary>
+        /// 吸着: 選んでから V で吸着先選びが始まり、黄色い点が出る。左手を左の腰の面に付ける（手のひらが面に触れ、指が曲がる、手の向きは前腕に合う）・
+        /// 付けたら終わる・取り消しで戻る・手の向きを合わせないオプション・物体（箱・FBX）を頭や肩に吸着してボーンに付ける
+        /// </summary>
         static IEnumerator SnapTest(StudioApp app)
         {
             var m = app.Model;
             var savedPose = m.ToPoseData("", true);
             app.ApplyPreset(Array.Find(PoseLibrary.Presets, p => p.Name == "T ポーズ"));
             yield return Frames(2);
+            app.DeselectAll();
             yield return Keys(Key.V);
-            Check(app.SnapMode, "V turns on the snap mode");
+            Check(!app.SnapPicking && app.UI.StatusText.Contains("選んでから"), "V with nothing selected asks to select first");
             app.Select(HumanBodyBones.LeftIndexIntermediate);
             Check(app.SnapLimb == HumanBodyBones.LeftHand, "selecting a finger snaps its hand");
+            yield return Keys(Key.V);
+            Check(app.SnapPicking && app.SnapDots.Count > 300, $"V starts picking and shows dots on snappable surfaces ({app.SnapDots.Count} dots)");
             var hand = m.GetBone(HumanBodyBones.LeftHand);
             var before = hand.position;
             var hips = m.GetBone(HumanBodyBones.Hips);
-            // 左（モデルの -X。VRM は +Z を向くので左は -X）の外から腰の横へ水平に光線を当てる。手前の左腕は自分の腕なので無視される
             var side = -m.Root.right;
             var waist = m.GetBone(HumanBodyBones.Spine);
+            app.FrameCamera("全身");
+            app.CameraRig.Set(waist.position, m.Root.eulerAngles.y + 180f - 55f, 5f, 1.3f);
+            // 揺れ物（髪）が落ち着き、点が焼き直される（1 秒ごと）のを待つ
+            yield return new WaitForSecondsRealtime(2.5f);
+            yield return Frames(2);
+            yield return Shot("33_snap_dots");
+            // 左（モデルの -X。VRM は +Z を向くので左は -X）の外から腰の横へ水平に光線を当てる。手前の左腕は自分の腕なので無視される
             var ray = new Ray(waist.position + side * 1.2f, -side);
             var t0 = Time.realtimeSinceStartup;
             var ok = app.SnapSelected(ray);
             var ms = (Time.realtimeSinceStartup - t0) * 1000f;
             yield return Frames(2);
+            Check(!app.SnapPicking && app.SnapDots.Count == 0, "snapping ends the picking and hides the dots");
             var middle = m.GetBone(HumanBodyBones.LeftMiddleProximal);
             var palm = (hand.position + middle.position) * 0.5f;
             var distToHip = Vector3.Distance(palm, app.LastSnapPoint);
             Check(ok && app.UI.StatusText.Contains("吸着") && !app.UI.StatusText.Contains("ひじ"), $"clicking the hip snaps the left hand ({app.UI.StatusText}, {ms:F0} ms)");
             Check(Vector3.Distance(before, hand.position) > 0.2f && distToHip < 0.05f, $"the palm lands on the clicked point ({distToHip:F3} m)");
-            Log($"  palm·side {Vector3.Dot(hand.rotation * Vector3.down, side):F2}, fingers·down {Vector3.Dot(hand.rotation * Vector3.left, Vector3.down):F2}/{Vector3.Dot(hand.rotation * Vector3.right, Vector3.down):F2}, upperarm-hand {Vector3.Distance(m.GetBone(HumanBodyBones.LeftUpperArm).position, hand.position):F3}, arm length {Vector3.Distance(m.GetBone(HumanBodyBones.LeftUpperArm).position, m.GetBone(HumanBodyBones.LeftLowerArm).position) + Vector3.Distance(m.GetBone(HumanBodyBones.LeftLowerArm).position, hand.position):F3}, hand-waist {Vector3.Distance(hand.position, waist.position):F3}");
+            // 手の向きは前腕の向き（面に沿わせたもの）に合う
+            var normal = (Vector3)side;
+            var elbow = m.GetBone(HumanBodyBones.LeftLowerArm);
+            var forearm = Vector3.ProjectOnPlane(hand.position - elbow.position, normal);
+            var fingers = Vector3.ProjectOnPlane(middle.position - hand.position, normal);
+            var bend = Vector3.Angle(forearm, fingers);
+            Check(bend < 20f, $"the hand follows the forearm ({bend:F0}°)");
             var curls = m.GetHand(true).curl;
             Log($"  snapped finger curls: {string.Join(", ", curls.Select(c => c.ToString("F2")))}");
-            app.FrameCamera("全身");
-            app.CameraRig.Set(waist.position, m.Root.eulerAngles.y + 180f - 55f, 5f, 1.3f);
             yield return Frames(20);
             yield return Shot("32_snap_hand_hip");
             yield return Keys(Key.LeftCtrl, Key.Z);
             Check(Vector3.Distance(before, hand.position) < 0.01f, "undo brings the hand back");
+            // 手の向きを合わせないオプション: 吸着はするが、前腕には合わせない
+            app.ToggleSnapAlignHand();
+            Check(!app.SnapAlignHand, "the hand-alignment option can be turned off");
+            Check(app.SnapSelected(ray) && Vector3.Distance(Vector3.ProjectOnPlane(hand.position, normal), Vector3.ProjectOnPlane(app.LastSnapPoint, normal)) < 0.15f, "snapping without alignment still works");
+            Log($"  bend without alignment: {Vector3.Angle(Vector3.ProjectOnPlane(hand.position - elbow.position, normal), Vector3.ProjectOnPlane(middle.position - hand.position, normal)):F0}°");
+            yield return Keys(Key.LeftCtrl, Key.Z);
+            app.ToggleSnapAlignHand();
             // 何もない所では吸着しない
             Check(!app.SnapSelected(new Ray(hips.position + Vector3.up * 5f, Vector3.up)), "snapping at empty space does nothing");
+            // Esc でやめる
             yield return Keys(Key.V);
-            Check(!app.SnapMode, "V turns off the snap mode");
+            yield return Keys(Key.Escape);
+            Check(!app.SnapPicking, "Esc cancels the picking");
+
+            // 物体: 箱を頭の上に吸着すると、底が頭に付き、頭のボーンに付く
+            var head = m.GetBone(HumanBodyBones.Head);
+            var box = app.AddObject(SceneObjectKind.Box);
+            app.EditObject(box, d => d.scale = Vector3.one * 0.12f, null);
+            yield return Keys(Key.V);
+            Check(app.SnapPicking, "V starts picking for a selected object");
+            var top = m.GetBounds().max.y;
+            var headRay = new Ray(new Vector3(head.position.x, top + 1f, head.position.z), Vector3.down);
+            Check(app.SnapSelected(headRay), $"the box snaps onto the head ({app.UI.StatusText})");
+            yield return Frames(2);
+            var bottom = box.Transform.TransformPoint(new Vector3(0f, -0.5f, 0f));
+            Check(box.Data.IsAttached && Vector3.Distance(bottom, app.LastSnapPoint) < 0.01f, $"the box sits on the clicked point and is attached ({(box.Data.IsAttached ? BoneInfo.DisplayName(box.Data.AttachedBone) : "none")}, {Vector3.Distance(bottom, app.LastSnapPoint):F3} m)");
+            var boxBefore = box.Transform.position;
+            var neck = m.GetBone(HumanBodyBones.Neck) ?? head;
+            var neckRot = neck.localRotation;
+            neck.localRotation = Quaternion.Euler(0f, 0f, 30f) * neckRot;
+            yield return Frames(2);
+            Check(Vector3.Distance(boxBefore, box.Transform.position) > 0.03f, "the snapped box follows the head");
+            neck.localRotation = neckRot;
+            app.DeleteObject(box);
+
+            // FBX: 読み込んで、左腕（T ポーズで横に伸ばした腕のひじの上）に吸着する（このマシンにサンプルがあるときだけ）
+            const string fbx = @"D:\Dev\UE\drpg01 5.8\SourceArt\MassageGame\fbx\SM_aroma_candle.fbx";
+            if (System.IO.File.Exists(fbx))
+            {
+                var model = app.AddModelFile(fbx);
+                Check(model != null && model.IsModel && model.Filter.sharedMesh.vertexCount > 0, $"an FBX loads as an object ({(model != null ? model.Filter.sharedMesh.vertexCount : 0)} vertices, {(model != null ? model.Renderer.sharedMaterials.Length : 0)} materials, size {(model != null ? model.Renderer.bounds.size.ToString("F2") : "-")})");
+                if (model != null)
+                {
+                    yield return Keys(Key.V);
+                    var shoulder = m.GetBone(HumanBodyBones.LeftLowerArm);
+                    Check(app.SnapSelected(new Ray(shoulder.position + Vector3.up * 1f, Vector3.down)) && model.Data.IsAttached && model.Data.AttachedBone != HumanBodyBones.Head, $"the FBX snaps onto the arm ({app.UI.StatusText})");
+                    app.FrameCamera("全身");
+                    app.CameraRig.Set(shoulder.position, m.Root.eulerAngles.y + 180f - 30f, 15f, 1.0f);
+                    yield return Frames(10);
+                    yield return Shot("34_snap_fbx_arm");
+                    app.DeleteObject(model);
+                }
+            }
+            else Log("  (FBX sample not found, skipped)");
             m.ApplyPose(savedPose, StudioModel.ApplyParts.All);
             app.FrameCamera("全身");
             yield return Frames(2);
@@ -1754,7 +1821,9 @@ namespace PosingStudio
                     ? te.MeasureTextSize(text, r.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined)
                     : te.MeasureTextSize(text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
                 var name = $"「{text.Replace("\n", " ")}」({Describe(te)})";
-                if (!wraps && size.x > r.width + 1f) problems.Add($"{name} width {size.x:F0}>{r.width:F0}");
+                // 「…」で省略する欄（長い名前）は、横に収まらなくても意図どおり
+                var ellipsis = st.textOverflow == TextOverflow.Ellipsis;
+                if (!wraps && !ellipsis && size.x > r.width + 1f) problems.Add($"{name} width {size.x:F0}>{r.width:F0}");
                 if (size.y > r.height + 1f) problems.Add($"{name} height {size.y:F0}>{r.height:F0}");
 
                 // 親の枠からのはみ出し（スクロールの中は、見えている範囲だけを見る）

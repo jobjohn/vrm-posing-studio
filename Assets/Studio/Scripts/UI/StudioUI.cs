@@ -60,7 +60,6 @@ namespace PosingStudio
         ScrollView panelScroll;
         Button undoButton;
         Button redoButton;
-        Button openButton;
         Button modelOpenButton;
         int modalFrame = -1;
         bool hadModel;
@@ -98,7 +97,7 @@ namespace PosingStudio
         string shownTitle;
         public string TitleText => titleLabel.text;
         public int CurrentTab => currentTab;
-        public string OpenButtonText => openButton.text;
+        public string OpenButtonText => modelOpenButton.text;
         public string StatusText => statusText.text;
 
         // ビューポートのツール
@@ -276,8 +275,9 @@ namespace PosingStudio
             undoButton.tooltip = "元に戻す (Ctrl+Z)";
             redoButton.tooltip = "やり直し (Ctrl+Y)";
             Add(top, "topbar__sep");
-            openButton = AddButton(top, "VRM を開く", app.OpenModelDialog, "btn--primary", "btn--small");
             IconButton(top, Icons.Camera, "撮影 (P)", () => app.TakeCapture(), "btn--accent", "btn--small");
+            var folder = IconButton(top, Icons.Folder, null, app.OpenCaptureFolder, "btn--icon");
+            folder.tooltip = "撮影した画像のフォルダを開く";
 
             // 本体: 既定は [インスペクタ | タブ | ビューポート | ワークスペース]（表示メニューで左右を入れ替え）。パネルの幅は境目のドラッグで変えられる
             body = Add(app_, "body");
@@ -477,7 +477,7 @@ namespace PosingStudio
             fingersButton.tooltip = "指の関節を表示";
             pinButton.tooltip = "腰や背骨を動かしても足首をその場に残す";
             pinHandsButton.tooltip = "腰や背骨を動かしても手首をその場に残す";
-            snapButton.tooltip = "吸着 (V): 手か足を選んで体や物体の面をクリックすると、そこに手のひら・足の裏が付く（Ctrl+クリックでも）";
+            snapButton.tooltip = "吸着 (V): 手・指・足・物体を選んでから押すと、吸着できる面に黄色い点が出ます。点の面をクリックすると、手のひら・足の裏・物体の底がそこに付きます（Esc でやめる。Ctrl+クリックならボタンなしでも）";
             guideButton.tooltip = "撮影される範囲の枠を表示 (B)";
 
             // 右上: カメラ（押すと視点の一覧）と向きのギズモ
@@ -1336,7 +1336,7 @@ namespace PosingStudio
             objectRefreshers.Add(() => place.SetValueWithoutNotify(TargetLabel()));
             a.Add(place);
             Hint(a, "付けると、ポーズを変えたときにボーンと一緒に動きます（今の場所のまま付きます）。「手に持たせる」は手のひらの前に置いて付けます。" +
-                "吸着（V か Ctrl+クリック）で体の面をクリックすると、その面に置いて、そこのボーンに付けます。");
+                "「吸着」（V）を押して体の面をクリックすると、その面に置いて、そこのボーンに付けます。");
         }
 
         IEnumerable<MenuEntry> AddMenuEntries() => new[]
@@ -1536,8 +1536,7 @@ namespace PosingStudio
             lastSessionButton.style.display = m == null && app.HasLastSession ? DisplayStyle.Flex : DisplayStyle.None;
             RefreshRecentBox(m == null);
             // 1 体しか置けないので、モデルがあるときは「入れ替え」と分かる名前にする
-            openButton.text = m == null ? "VRM を開く" : "モデルを入れ替える…";
-            modelOpenButton.text = openButton.text;
+            modelOpenButton.text = m == null ? "VRM を開く" : "モデルを入れ替える…";
             foreach (var (notice, targets) in modelGates)
             {
                 notice.style.display = m == null ? DisplayStyle.Flex : DisplayStyle.None;
@@ -1583,7 +1582,7 @@ namespace PosingStudio
             fingersButton.EnableInClassList("btn--on", app.Handles.ShowFingers);
             pinButton.EnableInClassList("btn--on", app.PinFeet);
             pinHandsButton.EnableInClassList("btn--on", app.PinHands);
-            snapButton.EnableInClassList("btn--on", app.SnapMode);
+            snapButton.EnableInClassList("btn--on", app.SnapPicking);
             guideButton.EnableInClassList("btn--on", ShowGuide);
 
             var obj = app.SelectedObject;
@@ -1952,7 +1951,8 @@ namespace PosingStudio
                 items.Add(sep);
                 items.Add(new MenuEntry("腰を動かすとき足を固定", null, app.TogglePinFeet, null, () => app.PinFeet));
                 items.Add(new MenuEntry("腰・背骨を動かすとき手を固定", null, app.TogglePinHands, null, () => app.PinHands));
-                items.Add(new MenuEntry("吸着（手足をクリックした面に付ける）", "V", app.ToggleSnapMode, null, () => app.SnapMode));
+                items.Add(new MenuEntry("吸着（選んでいる手足・物体を、クリックした面に付ける）", "V", app.ToggleSnapMode, null, () => app.SnapPicking));
+                items.Add(new MenuEntry("吸着のとき手の向きを腕に合わせる", null, app.ToggleSnapAlignHand, null, () => app.SnapAlignHand));
                 items.Add(sep);
                 items.Add(new MenuEntry("手の形…", null, () => SelectTab(TabHand)));
                 items.Add(new MenuEntry("表情…", null, () => SelectTab(TabExpression)));
@@ -2011,7 +2011,7 @@ namespace PosingStudio
                 "・テンキー 1 / 3 / 7: 正面（-Y 側）/ +X 側（キャラクターの左）/ 上から（Ctrl で反対側）、テンキー . / F: 選択へ寄る、Home: すべてを表示\n" +
                 "・1〜6: カメラのプリセット、右上の X/Y/Z の丸: その方向から見る\n" +
                 "・B: 撮影範囲の枠、P / F12: 撮影、N: インスペクタ、Ctrl+Space: ビューポートを最大化\n" +
-                "・V: 吸着モード（手か足を選んで体や物体の面をクリックすると、手のひら・足の裏が付き、指が面に沿う。Ctrl+クリックでも）\n" +
+                "・V: 吸着（手・指・足・物体を選んで押すと、吸着できる面に黄色い点が出る。点の面をクリックすると手のひら・足の裏・物体の底が付く。Esc でやめる。Ctrl+クリックならその場で吸着）\n" +
                 "・Ctrl++ / Ctrl+- / Ctrl+0: UI の大きさ、F1: この操作方法\n" +
                 "・Ctrl+Z / Ctrl+Y: 元に戻す / やり直し、Ctrl+M: 左右反転\n" +
                 "・Ctrl+C / Ctrl+V / Ctrl+Shift+V: ボーンの角度をコピー / 貼り付け / 左右反転して貼り付け\n" +

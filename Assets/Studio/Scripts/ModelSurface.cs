@@ -141,6 +141,63 @@ namespace PosingStudio
             return s;
         }
 
+        /// <summary>
+        /// 面の上に、だいたい spacing おきに点を散らす（吸着できる場所の目印）。skip が true を返すボーンの面には置かない。
+        /// 同じ種で散らすので、毎回同じ並びになる
+        /// </summary>
+        public void Sample(float spacing, Func<HumanBodyBones?, bool> skip, List<Vector3> points, List<Vector3> pointNormals)
+        {
+            var rng = new System.Random(1);
+            var density = 1f / (spacing * spacing);
+            for (var i = 0; i < triangles.Length; i += 3)
+            {
+                if (skip != null && skip(triangleBones[i / 3])) continue;
+                SampleTriangle(rng, density, positions[triangles[i]], positions[triangles[i + 1]], positions[triangles[i + 2]],
+                    normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]], points, pointNormals);
+            }
+        }
+
+        /// <summary>メッシュ（物体）の面に点を散らす。多すぎる大きな物体（床など）は、max 個ほどになるよう間隔を広げる</summary>
+        public static void SampleMesh(Mesh mesh, Matrix4x4 m, float spacing, int max, List<Vector3> points, List<Vector3> pointNormals)
+        {
+            if (!mesh.isReadable) return;
+            var verts = mesh.vertices;
+            for (var i = 0; i < verts.Length; i++) verts[i] = m.MultiplyPoint3x4(verts[i]);
+            var tris = new List<int>();
+            var area = 0f;
+            for (var sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                if (mesh.GetTopology(sub) != MeshTopology.Triangles) continue;
+                var t = mesh.GetTriangles(sub);
+                tris.AddRange(t);
+                for (var i = 0; i + 2 < t.Length; i += 3) area += Vector3.Cross(verts[t[i + 1]] - verts[t[i]], verts[t[i + 2]] - verts[t[i]]).magnitude * 0.5f;
+            }
+            spacing = Mathf.Max(spacing, Mathf.Sqrt(area / Mathf.Max(1, max)));
+            var rng = new System.Random(1);
+            var density = 1f / (spacing * spacing);
+            for (var i = 0; i + 2 < tris.Count; i += 3)
+                SampleTriangle(rng, density, verts[tris[i]], verts[tris[i + 1]], verts[tris[i + 2]], Vector3.zero, points, pointNormals);
+        }
+
+        static void SampleTriangle(System.Random rng, float density, Vector3 a, Vector3 b, Vector3 c, Vector3 smooth, List<Vector3> points, List<Vector3> pointNormals)
+        {
+            var cross = Vector3.Cross(b - a, c - a);
+            var expected = cross.magnitude * 0.5f * density;
+            var n = (int)expected;
+            if (rng.NextDouble() < expected - n) n++;
+            if (n == 0) return;
+            // 面の向き。頂点の法線（なめらかな向き）があればそちら側に合わせる
+            var normal = cross.normalized;
+            if (smooth.sqrMagnitude > 1e-8f && Vector3.Dot(normal, smooth) < 0f) normal = -normal;
+            for (var k = 0; k < n; k++)
+            {
+                var r1 = Mathf.Sqrt((float)rng.NextDouble());
+                var r2 = (float)rng.NextDouble();
+                points.Add(a * (1f - r1) + b * (r1 * (1f - r2)) + c * (r1 * r2));
+                pointNormals.Add(normal);
+            }
+        }
+
         /// <summary>一番手前の面。skip が true を返すボーンの三角形は無視する。法線は光線の来た側を向ける</summary>
         public bool Raycast(Ray ray, float maxDistance, Func<HumanBodyBones?, bool> skip, out Hit hit)
         {
