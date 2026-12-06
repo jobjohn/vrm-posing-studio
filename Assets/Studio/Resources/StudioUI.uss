@@ -289,7 +289,7 @@ Label {
     padding-top: 2px;
 }
 
-/* 左右入れ替え（インスペクタが左）のときは、タブの線をビューポート側（右）に引く */
+/* 左右入れ替え（タブが左端・インスペクタが左）のときは、タブの線をインスペクタ側（右）に引く */
 .body--swapped .rail {
     border-left-width: 0;
     border-right-width: 1px;

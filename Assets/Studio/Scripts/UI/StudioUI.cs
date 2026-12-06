@@ -293,7 +293,7 @@ namespace PosingStudio
             ParameterPanel = panel;
             PanelSplitter = new Splitter(panel, false, 280, 640, "ui.panelWidth");
 
-            // タブはインスペクタとビューポートの間に縦に並べる
+            // タブはインスペクタの外側（画面の端）に縦に並べる
             rail = Add(body, "rail");
             ArrangeBody();
             for (var i = 0; i < TabNames.Length; i++)
@@ -2031,9 +2031,9 @@ namespace PosingStudio
             var panel = ParameterPanel;
             if (WorkspaceOnRight)
             {
-                // [インスペクタ | タブ | ビューポート | ワークスペース]
-                body.Add(panel);
+                // [タブ | インスペクタ | ビューポート | ワークスペース]（タブは画面の端）
                 body.Add(rail);
+                body.Add(panel);
                 body.Add(PanelSplitter);
                 body.Add(viewport);
                 body.Add(OutlinerSplitter);
