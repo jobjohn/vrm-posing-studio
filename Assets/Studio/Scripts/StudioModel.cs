@@ -251,6 +251,24 @@ namespace PosingStudio
             Hips.position += Vector3.down * lowest;
         }
 
+        /// <summary>
+        /// 床に座る・ひざをつくポーズ用: 足・つま先・ひざ・腰のうち一番低いところが床に着くよう、腰の高さを合わせる
+        /// （体格で脚の長さが違っても、浮いたり沈んだりしない）
+        /// </summary>
+        public void GroundLowest()
+        {
+            var s = HipsHeight / 0.85f;
+            var lowest = float.MaxValue;
+            foreach (var kv in restHeights) lowest = Mathf.Min(lowest, bones[kv.Key].position.y - Root.position.y - kv.Value);
+            // ひざの皿・お尻の厚み（ボーンから表面まで）
+            foreach (var (b, margin) in new[] { (HumanBodyBones.LeftLowerLeg, 0.06f), (HumanBodyBones.RightLowerLeg, 0.06f), (HumanBodyBones.Hips, 0.13f) })
+            {
+                if (bones.TryGetValue(b, out var t)) lowest = Mathf.Min(lowest, t.position.y - Root.position.y - margin * s);
+            }
+            if (lowest == float.MaxValue) return;
+            Hips.position += Vector3.down * lowest;
+        }
+
         // ---------------------------------------------------------------- 手
 
         static readonly float[][] CurlAngles =

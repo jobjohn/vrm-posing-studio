@@ -290,7 +290,7 @@ namespace PosingStudio
                     break;
                 case Kind.Model:
                     app.SelectModel();
-                    if (ui.CurrentTab != StudioUI.TabPose && ui.CurrentTab != StudioUI.TabHand && ui.CurrentTab != StudioUI.TabExpression) ui.SelectTab(StudioUI.TabModel);
+                    if (ui.CurrentTab != StudioUI.TabPose && ui.CurrentTab != StudioUI.TabParts && ui.CurrentTab != StudioUI.TabHand && ui.CurrentTab != StudioUI.TabExpression) ui.SelectTab(StudioUI.TabModel);
                     else ui.SelectTab(ui.CurrentTab);
                     break;
                 case Kind.Camera:

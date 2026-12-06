@@ -1247,6 +1247,7 @@ namespace PosingStudio
             Model.ApplyPose(preset.Body, StudioModel.ApplyParts.Body | StudioModel.ApplyParts.Hands);
             Model.ApplyHand(true, preset.Left);
             Model.ApplyHand(false, preset.Right);
+            if (preset.Ground) Model.GroundLowest();
 
             var scale = Model.HipsHeight / IkTarget.ReferenceHipsHeight;
             foreach (var t in preset.Targets)

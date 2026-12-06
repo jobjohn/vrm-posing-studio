@@ -60,7 +60,7 @@ namespace PosingStudio
             Check(app.UI.OpenButtonText == "VRM を開く", $"top bar says open before loading ({app.UI.OpenButtonText})");
             app.Mirror();
             Check(app.UI.StatusText == "先に VRM を読み込んでください", $"actions without a model say so ({app.UI.StatusText})");
-            app.UI.SelectTab(StudioUI.TabPose);
+            app.UI.SelectTab(StudioUI.TabParts);
             yield return Frames(5);
             yield return Shot("01b_empty_pose");
             app.UI.SelectTab(StudioUI.TabModel);
@@ -329,7 +329,7 @@ namespace PosingStudio
                 yield return Frames(5);
                 yield return Shot($"tab_{i}");
             }
-            app.UI.SelectTab(StudioUI.TabPose);
+            app.UI.SelectTab(StudioUI.TabParts);
 
             yield return InputTest(app);
 
@@ -571,7 +571,7 @@ namespace PosingStudio
             yield return Frames(2);
             Check(app.UI.CurrentTab == StudioUI.TabLight, "selecting a light in the workspace opens the light inspector");
             // インスペクタ: ポーズのボーン一覧から選ぶ
-            app.UI.SelectTab(StudioUI.TabPose);
+            app.UI.SelectTab(StudioUI.TabParts);
             yield return Frames(2);
             var chip = app.UI.BoneButton(HumanBodyBones.LeftLowerLeg);
             Check(chip != null && chip.enabledInHierarchy, "inspector has a button for the left knee");
@@ -608,7 +608,7 @@ namespace PosingStudio
             Check(!app.UI.IsModalOpen && confirmed, "Enter confirms the dialog");
 
             // Ctrl+S でライブラリの名前の欄へ。名前は全選択される
-            app.UI.SelectTab(StudioUI.TabPose);
+            app.UI.SelectTab(StudioUI.TabParts);
             yield return Keys(Key.LeftCtrl, Key.S);
             yield return Frames(3);
             Check(app.UI.CurrentTab == StudioUI.TabLibrary && app.UI.PoseNameFocusedAndSelected, "Ctrl+S focuses the pose name field with its text selected");
@@ -1078,7 +1078,7 @@ namespace PosingStudio
                 yield return Frames(2);
                 yield return Keys(Key.LeftCtrl, Key.Z);
                 Check(Mathf.Abs(Mathf.DeltaAngle(yaw0, app.Stage.KeyYaw)) < 0.01f, "undo restores the light direction");
-                app.UI.SelectTab(StudioUI.TabPose);
+                app.UI.SelectTab(StudioUI.TabParts);
                 yield return Frames(3);
                 Check(!app.LightGuides.IsShown(0), "the light guides hide on other tabs");
             }
@@ -1258,7 +1258,7 @@ namespace PosingStudio
 
             // インスペクタのボーンのボタンにカーソルを乗せると、ビューポートのその関節が光る
             {
-                app.UI.SelectTab(StudioUI.TabPose);
+                app.UI.SelectTab(StudioUI.TabParts);
                 yield return Frames(3);
                 var chipPos = app.UI.PanelToScreen(app.UI.BoneButton(HumanBodyBones.LeftLowerLeg).worldBound.center);
                 yield return MouseAt(chipPos, false);
@@ -1379,6 +1379,7 @@ namespace PosingStudio
             yield return Shot("29_workspace_opened");
             yield return Keys(Key.LeftCtrl, Key.Z);
             Check(app.Objects.Items.Count == 0, $"undo goes back to before opening the workspace ({app.Objects.Items.Count})");
+            yield return PoseTabTest(app);
             app.OpenWorkspace(wsPath);
             yield return Frames(2);
             // ワークスペースファイルではないものは開かない（今の物体はそのまま）
@@ -1392,6 +1393,61 @@ namespace PosingStudio
             CheckTextFit("file menu");
             yield return Shot("30_file_menu_workspace");
             ui.ClosePopup();
+            yield return Frames(2);
+        }
+
+        /// <summary>ポーズタブ: プリセットごとにボタンがあり、押すと当たる。全プリセットを一枚の画像（poses_atlas.png）に並べて残す</summary>
+        static IEnumerator PoseTabTest(StudioApp app)
+        {
+            var m = app.Model;
+            var savedPose = m.ToPoseData("", true);
+            var rootPos = m.Root.position;
+            var rootRot = m.Root.rotation;
+            var rig = app.CameraRig;
+            var (pivot, yaw, pitch, dist) = (rig.Pivot, rig.Yaw, rig.Pitch, rig.Distance);
+
+            app.UI.SelectTab(StudioUI.TabPose);
+            yield return Frames(3);
+            yield return Shot("31_pose_tab");
+            var buttons = app.UI.Root.Query<Button>().Where(b => b.name != null && b.name.StartsWith("pose-preset:")).ToList();
+            Check(buttons.Count == PoseLibrary.Presets.Length, $"the pose tab has a button for every preset ({buttons.Count}/{PoseLibrary.Presets.Length})");
+            var jump = buttons.Find(b => b.name == "pose-preset:ジャンプ");
+            if (jump != null)
+            {
+                using (var e = NavigationSubmitEvent.GetPooled()) { e.target = jump; jump.SendEvent(e); }
+                yield return Frames(2);
+            }
+            Check(app.UI.StatusText.Contains("ジャンプ"), $"pressing a pose button applies it ({app.UI.StatusText})");
+            app.UI.SelectTab(StudioUI.TabParts);
+            yield return Frames(2);
+            CheckTextFit("parts tab");
+
+            // 全プリセットを 8 列で並べた画像
+            const int tw = 200, th = 300, cols = 8;
+            var rows = (PoseLibrary.Presets.Length + cols - 1) / cols;
+            var atlas = new Texture2D(tw * cols, th * rows, TextureFormat.RGBA32, false);
+            var names = new List<string>();
+            for (var i = 0; i < PoseLibrary.Presets.Length; i++)
+            {
+                var preset = PoseLibrary.Presets[i];
+                app.ApplyPreset(preset);
+                rig.Set(m.Root.position + Vector3.up * 0.75f, m.Root.eulerAngles.y + 180f + 55f, 6f, 4.8f);
+                // 揺れもの（髪・スカート）が落ち着くまで待つ
+                yield return Frames(40);
+                var tex = app.Capture.Render(tw, th, false, 1);
+                atlas.SetPixels((i % cols) * tw, (rows - 1 - i / cols) * th, tw, th, tex.GetPixels());
+                File.WriteAllBytes(Path.Combine(outDir, $"pose_{i:D2}.png"), tex.EncodeToPNG());
+                UnityEngine.Object.Destroy(tex);
+                names.Add($"{i}: {preset.Category} / {preset.Name}");
+            }
+            atlas.Apply();
+            File.WriteAllBytes(Path.Combine(outDir, "poses_atlas.png"), atlas.EncodeToPNG());
+            File.WriteAllLines(Path.Combine(outDir, "poses_atlas.txt"), names);
+            UnityEngine.Object.Destroy(atlas);
+
+            m.ApplyPose(savedPose, StudioModel.ApplyParts.All);
+            m.Root.SetPositionAndRotation(rootPos, rootRot);
+            rig.Set(pivot, yaw, pitch, dist);
             yield return Frames(2);
         }
 
