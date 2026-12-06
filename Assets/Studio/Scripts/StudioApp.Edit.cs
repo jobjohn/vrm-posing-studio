@@ -741,5 +741,100 @@ namespace PosingStudio
             if (dir.sqrMagnitude < 1e-6f) return;
             EditObject(o, d => d.rotation = Quaternion.LookRotation(dir), null);
         }
+
+        // ================================================================ ボーンに付ける（手から火球を出す、など）
+
+        /// <summary>付けられる場所（インスペクタの「付ける場所」の並び）</summary>
+        public static readonly (string Label, HumanBodyBones? Bone)[] AttachTargets =
+        {
+            ("付けない", null),
+            ("右手", HumanBodyBones.RightHand),
+            ("左手", HumanBodyBones.LeftHand),
+            ("頭", HumanBodyBones.Head),
+            ("胸", HumanBodyBones.Chest),
+            ("腰", HumanBodyBones.Hips),
+            ("右足", HumanBodyBones.RightFoot),
+            ("左足", HumanBodyBones.LeftFoot),
+        };
+
+        /// <summary>物体をボーンに付ける（今の場所のまま。以後ボーンが動くと一緒に動く）。null で外す</summary>
+        public void AttachObject(SceneObject o, HumanBodyBones? bone)
+        {
+            if (o == null) return;
+            if (!bone.HasValue)
+            {
+                if (!o.Data.IsAttached) return;
+                EditObject(o, d => d.attachBone = 0, null);
+                SetStatus($"{o.Name} をボーンから外しました");
+                return;
+            }
+            if (Model == null || !Model.TryGetBone(bone.Value, out var t))
+            {
+                SetStatus("ボーンに付けるには、先にモデルを読み込んでください");
+                return;
+            }
+            EditObject(o, d =>
+            {
+                d.attachBone = (int)bone.Value + 1;
+                SceneObjects.StoreAttachOffset(d, t);
+            }, null);
+            o.Synced = false;
+            SetStatus($"{o.Name} を{BoneInfo.DisplayName(bone.Value)}に付けました（ポーズを変えると一緒に動きます）");
+        }
+
+        /// <summary>手のひらの前に置いて手に付ける（手のひらから外へ向ける）</summary>
+        public void PutInHand(SceneObject o, bool left)
+        {
+            if (o == null) return;
+            if (Model == null || !Model.TryGetBone(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand, out _))
+            {
+                SetStatus("手に持たせるには、先にモデルを読み込んでください");
+                return;
+            }
+            EditObject(o, d => PlaceInHand(d, left), null);
+            o.Synced = false;
+            SetStatus($"{o.Name} を{(left ? "左手" : "右手")}に持たせました（手を動かすと一緒に動きます）");
+        }
+
+        /// <summary>手のひらの前の位置・手のひらから外への向きにして、手に付ける</summary>
+        void PlaceInHand(SceneObjectData d, bool left)
+        {
+            var hand = left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
+            if (Model == null || !Model.TryGetBone(hand, out var t)) return;
+            // 中指の付け根があれば、手首からそこまでを手のひらの長さとする
+            var fingers = Model.TryGetBone(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal, out var mp)
+                ? mp.position
+                : t.position + t.rotation * (left ? Vector3.left : Vector3.right) * 0.08f;
+            // 正規化したボーンは T ポーズで回転なし、手のひらは下向き。なので手のひらの向きは -Y
+            var palmNormal = t.rotation * Vector3.down;
+            var size = Mathf.Max(0.01f, d.scale.x);
+            d.position = t.position + (fingers - t.position) * 0.85f + palmNormal * (0.06f + 0.08f * size);
+            d.rotation = Quaternion.FromToRotation(Vector3.up, palmNormal);
+            d.attachBone = (int)hand + 1;
+            SceneObjects.StoreAttachOffset(d, t);
+        }
+
+        /// <summary>エフェクトの形を変える（粒の出かたを引き直す）</summary>
+        public void ReseedEffect(SceneObject o)
+        {
+            if (o == null || !o.IsEffect) return;
+            EditObject(o, d => d.seed = SceneObjects.RandomSeed(), null);
+        }
+
+        /// <summary>メニューの「右手に火球」: 火球を追加して右手に持たせる</summary>
+        public SceneObject AddFireballInHand()
+        {
+            if (Model == null) return AddObject(SceneObjectKind.Fireball);
+            // 追加と持たせるを 1 回の取り消しにまとめる
+            History.Record(null, "右手に火球");
+            var o = Objects.Add(SceneObjectKind.Fireball, Model.GetBounds().center);
+            PlaceInHand(o.Data, false);
+            o.Synced = false;
+            Objects.Apply(o);
+            SelectObject(o);
+            NotifyPose();
+            SetStatus($"{o.Name} を右手に持たせました（手を動かすと一緒に動きます。G で位置を調整）");
+            return o;
+        }
     }
 }

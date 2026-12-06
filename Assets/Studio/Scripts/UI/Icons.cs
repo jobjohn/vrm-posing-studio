@@ -35,6 +35,8 @@ namespace PosingStudio
         public const string Circle = "";
         public const string Folder = "";
         public const string Add = "";
+        /// <summary>エフェクト（稲妻。Segoe MDL2 / Fluent Icons の LightningBolt）</summary>
+        public const string Effect = "";
 
         static FontDefinition? font;
 

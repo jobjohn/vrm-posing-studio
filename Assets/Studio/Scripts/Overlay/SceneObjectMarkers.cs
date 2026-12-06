@@ -50,14 +50,14 @@ namespace PosingStudio
             boxObject = OverlayUtil.CreateMeshObject("Object Outline", transform, boxMesh, OverlayUtil.CreateMaterial(Color.white, false, true));
         }
 
-        /// <summary>カーソルの下のライト</summary>
+        /// <summary>カーソルの下のライト・エフェクト</summary>
         public SceneObject Pick(Vector2 mouse)
         {
             SceneObject best = null;
             var bestD = PickPixels;
             foreach (var o in objects.Items)
             {
-                if (!o.IsLight || !OverlayUtil.ToScreen(cam, o.Transform.position, out var sp)) continue;
+                if (!o.HasMarker || !OverlayUtil.ToScreen(cam, o.Transform.position, out var sp)) continue;
                 var d = Vector2.Distance(sp, mouse);
                 if (d >= bestD) continue;
                 bestD = d;
@@ -78,7 +78,7 @@ namespace PosingStudio
             OutlinedCount = 0;
             foreach (var o in objects.Items)
             {
-                if (o.IsLight || o.Filter == null || !o.Data.visible) continue;
+                if (!o.IsShape || o.Filter == null || !o.Data.visible) continue;
                 var selected = o.Id == SelectedId;
                 if (!selected && o.Id != HoveredId && o.Id != HighlightId) continue;
                 AddBox(o.Transform, o.Filter.sharedMesh.bounds, selected ? Selected : Hover);
@@ -146,7 +146,7 @@ namespace PosingStudio
             foreach (var id in markers.Keys)
             {
                 var o = objects.Find(id);
-                if (o == null || !o.IsLight) stale.Add(id);
+                if (o == null || !o.HasMarker) stale.Add(id);
             }
             foreach (var id in stale)
             {
@@ -156,7 +156,7 @@ namespace PosingStudio
 
             foreach (var o in objects.Items)
             {
-                if (!o.IsLight) continue;
+                if (!o.HasMarker) continue;
                 if (!markers.TryGetValue(o.Id, out var m))
                 {
                     m = Create(o.Id);
@@ -180,8 +180,9 @@ namespace PosingStudio
 
                 // ポイントライトは向きがないので線なし
                 var kind = o.Data.kind;
-                m.Direction.gameObject.SetActive(kind != SceneObjectKind.PointLight);
-                var length = kind == SceneObjectKind.SpotLight ? Mathf.Min(o.Data.range, 0.6f) : wpp * 60f;
+                var hasDirection = o.IsEffect ? EffectFactory.HasFlowDirection(kind) : kind != SceneObjectKind.PointLight;
+                m.Direction.gameObject.SetActive(hasDirection);
+                var length = kind == SceneObjectKind.SpotLight ? Mathf.Min(o.Data.range, 0.6f) : o.IsEffect ? 0.35f * o.Transform.lossyScale.x : wpp * 60f;
                 m.Direction.SetPosition(0, p);
                 m.Direction.SetPosition(1, p + forward * length);
                 m.Direction.widthMultiplier = wpp * 2f;

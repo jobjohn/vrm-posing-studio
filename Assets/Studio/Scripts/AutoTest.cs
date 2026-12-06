@@ -1308,10 +1308,95 @@ namespace PosingStudio
                 app.SetMode(GizmoMode.Move);
             }
 
+            yield return EffectTest(app, m);
+
             // 箱を選んだままにして、物体の設定ページも文字の見切れを調べる
             app.SelectObject(box);
             yield return Frames(3);
             yield return Shot("20_object_settings");
+        }
+
+        /// <summary>エフェクト: 種類ごとに粒が出る・右手に火球・手を動かすと付いてくる・保存して戻せる・止められる・取り消せる</summary>
+        static IEnumerator EffectTest(StudioApp app, StudioModel m)
+        {
+            var before = app.Objects.Items.Count;
+            var made = new List<SceneObject>();
+            for (var k = SceneObjectKind.Fire; k <= SceneObjectKind.Sparkles; k++) made.Add(app.AddObject(k));
+            yield return Frames(5);
+            var empty = made.Where(fx => fx.Effect == null || fx.Effect.Systems.Sum(ps => ps.particleCount) == 0).Select(fx => fx.Name).ToList();
+            Check(empty.Count == 0, $"every effect kind shows particles (empty: {string.Join(", ", empty)})");
+            Check(made.All(fx => fx.Data.IsEffect && app.UI.Outliner.RowFor(fx) != null), "effects are listed in the workspace");
+            var glow = made.First(fx => fx.Data.kind == SceneObjectKind.Fire);
+            Check(glow.Effect.Glow.enabled && glow.Effect.Glow.intensity > 0f, "fire lights its surroundings");
+            app.FrameCamera("全身");
+            yield return Frames(10);
+            yield return Shot("26_effects");
+            foreach (var fx in made) app.DeleteObject(fx);
+            Check(app.Objects.Items.Count == before, "effects can be deleted");
+
+            // 右手に火球
+            var ball = app.AddFireballInHand();
+            yield return Frames(3);
+            var rh = m.GetBone(HumanBodyBones.RightHand);
+            var near = Vector3.Distance(ball.Transform.position, rh.position);
+            Check(ball.Data.IsAttached && ball.Data.AttachedBone == HumanBodyBones.RightHand && near < 0.35f, $"「右手に火球」puts a fireball at the right hand ({near * 100f:F0} cm)");
+            var offset0 = rh.InverseTransformPoint(ball.Transform.position);
+            app.MoveEffector(HumanBodyBones.RightHand, rh.position + m.Root.TransformDirection(new Vector3(0f, 0.25f, 0.2f)));
+            yield return Frames(3);
+            var follow = Vector3.Distance(rh.InverseTransformPoint(ball.Transform.position), offset0);
+            Check(follow < 0.005f, $"the fireball follows the hand when the arm moves ({follow * 1000f:F1} mm)");
+            app.SelectObject(ball);
+            app.FrameCamera("上半身");
+            yield return Frames(10);
+            yield return Shot("27_fireball_in_hand");
+            var shotPath = Path.Combine(outDir, "capture_fireball.png");
+            File.WriteAllBytes(shotPath, app.Capture.Render(540, 675, false, 1).EncodeToPNG());
+
+            // G で少しずらすと、ずらした場所のまま手に付いてくる
+            app.SelectObject(ball);
+            yield return Frames(2);
+            yield return Keys(Key.G);
+            yield return Keys(Key.Z);
+            yield return Keys(Key.Digit1);
+            yield return Keys(Key.Enter);
+            yield return Frames(2);
+            var offset1 = rh.InverseTransformPoint(ball.Transform.position);
+            app.MoveEffector(HumanBodyBones.RightHand, rh.position + m.Root.TransformDirection(new Vector3(0f, -0.15f, 0.1f)));
+            yield return Frames(3);
+            var follow2 = Vector3.Distance(rh.InverseTransformPoint(ball.Transform.position), offset1);
+            Check(Vector3.Distance(offset1, offset0) > 0.05f && follow2 < 0.005f, $"a moved fireball keeps its new place on the hand ({follow2 * 1000f:F1} mm)");
+
+            // 保存して戻すと、手に付いたまま
+            var json = app.WorkspaceJson();
+            app.AttachObject(ball, null);
+            app.EditObject(ball, d => d.position = Vector3.zero, null);
+            Check(app.ApplyWorkspaceJson(json), "workspace with an effect loads");
+            yield return Frames(3);
+            var restored = app.Objects.Items.FirstOrDefault(o => o.Data.kind == SceneObjectKind.Fireball);
+            Check(restored != null && restored.Data.IsAttached && Vector3.Distance(rh.InverseTransformPoint(restored.Transform.position), offset1) < 0.005f,
+                "a saved fireball comes back attached to the hand");
+            ball = restored ?? ball;
+
+            // 止める
+            app.EditObject(ball, d => d.paused = true, null);
+            yield return Frames(5);
+            var count = ball.Effect.Systems.Sum(ps => ps.particleCount);
+            yield return Frames(10);
+            Check(ball.Effect.Systems.All(ps => ps.isPaused) && count > 0 && ball.Effect.Systems.Sum(ps => ps.particleCount) == count, "pausing freezes the effect");
+
+            // 設定ページ（文字の見切れも調べる）
+            app.SelectObject(ball);
+            app.FrameCamera("上半身");
+            yield return Frames(5);
+            yield return Shot("27b_effect_settings");
+
+            // 取り消すと火球が消える（追加と持たせるは 1 回の取り消し）
+            app.DeleteObject(ball);
+            var b2 = app.AddFireballInHand();
+            yield return Frames(2);
+            app.Undo();
+            yield return Frames(2);
+            Check(app.Objects.Find(b2.Id) == null, "undo removes the fireball in one step");
         }
 
         static Color AverageColor(StudioApp app)

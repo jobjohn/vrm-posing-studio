@@ -115,7 +115,7 @@ namespace PosingStudio
             items.Add(new Item { Kind = Kind.Floor, Icon = Icons.Grid, Label = "床", Type = "床" });
             foreach (var o in app.Objects.Items)
             {
-                items.Add(new Item { Kind = Kind.Object, Obj = o, Icon = o.IsLight ? (o.Data.kind == SceneObjectKind.DirectionalLight ? Icons.Sun : Icons.Bulb) : Icons.Layers, Label = o.Name, Type = o.IsLight ? "ライト" : "ステージ" });
+                items.Add(new Item { Kind = Kind.Object, Obj = o, Icon = o.IsLight ? (o.Data.kind == SceneObjectKind.DirectionalLight ? Icons.Sun : Icons.Bulb) : o.IsEffect ? Icons.Effect : Icons.Layers, Label = o.Name, Type = o.IsLight ? "ライト" : o.IsEffect ? "エフェクト" : "ステージ" });
             }
             count.text = $"{items.Count} 個";
             list.Rebuild();
@@ -229,7 +229,7 @@ namespace PosingStudio
                     entries.Add(new MenuEntry("複製", "Shift+D", app.DuplicateSelected));
                     entries.Add(new MenuEntry(o.Data.visible ? "隠す" : "表示する", "H", () => app.SetObjectVisible(o, !o.Data.visible)));
                     entries.Add(new MenuEntry("寄る", "F", app.FocusSelection));
-                    if (!o.IsLight) entries.Add(new MenuEntry("床に置く", null, () => app.DropToFloor(o)));
+                    if (o.IsShape) entries.Add(new MenuEntry("床に置く", null, () => app.DropToFloor(o)));
                     if (o.IsLight && o.Data.kind != SceneObjectKind.PointLight) entries.Add(new MenuEntry("モデルに向ける", null, () => app.AimAtModel(o)));
                     entries.Add(MenuEntry.Separator);
                     entries.Add(new MenuEntry("削除", "X", () => app.DeleteObject(o)));
@@ -246,7 +246,7 @@ namespace PosingStudio
                     break;
             }
             entries.Add(MenuEntry.Separator);
-            entries.Add(new MenuEntry("ライト・ステージを追加…", "Shift+A", () => ui.ShowAddMenu(AddButton)));
+            entries.Add(new MenuEntry("ライト・ステージ・エフェクトを追加…", "Shift+A", () => ui.ShowAddMenu(AddButton)));
             ui.MenuBar.ShowAt(row, entries);
         }
 
