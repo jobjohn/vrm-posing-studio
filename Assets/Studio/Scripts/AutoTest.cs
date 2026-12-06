@@ -1011,6 +1011,21 @@ namespace PosingStudio
             app.SetObjectVisible(box, true);
             yield return Frames(2);
 
+            // ワークスペースの空いた所（下の方）の右クリック: その場に追加メニューが出て、画面からはみ出さない
+            {
+                var ob = app.UI.Outliner.worldBound;
+                app.UI.ShowAddMenuAt(new Vector2(ob.xMin + 40f, ob.yMax - 30f));
+                yield return Frames(3);
+                var menu = app.UI.PopupContentBound;
+                var screen = app.UI.Root.worldBound;
+                Check(app.UI.IsPopupOpen && menu.yMax <= screen.yMax + 1f && menu.xMax <= screen.xMax + 1f, $"right-clicking empty workspace space opens the add menu inside the screen ({menu})");
+                yield return Shot("20c_workspace_add_menu");
+                var before = app.Objects.Items.Count;
+                Check(app.UI.MenuBar.Invoke("球") && app.Objects.Items.Count == before + 1 && !app.UI.IsPopupOpen, "the right-click add menu adds an object");
+                app.DeleteObject(app.SelectedObject);
+                yield return Frames(2);
+            }
+
             // モデル全体: ワークスペースのモデルの行を選び、G X 1 Enter で Blender の +X へ 1 m、R Z 90 Enter で向きを変え、Ctrl+Z で戻す
             {
                 var root = m.Root;

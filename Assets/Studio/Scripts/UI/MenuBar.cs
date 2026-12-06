@@ -28,6 +28,8 @@ namespace PosingStudio
             box = new VisualElement();
             box.AddToClassList("popup");
             Add(box);
+            // 画面の下や右にはみ出す窓（下の方で右クリックしたメニューなど）は、画面の中に押し戻す
+            box.RegisterCallback<GeometryChangedEvent>(_ => KeepInside());
             style.display = DisplayStyle.None;
             RegisterCallback<PointerDownEvent>(e =>
             {
@@ -64,6 +66,31 @@ namespace PosingStudio
             }
             style.display = DisplayStyle.Flex;
             if (!wasOpen) BringToFront();
+        }
+
+        /// <summary>画面の位置 world（クリックした所）に窓を出す。右クリックのメニュー用</summary>
+        public void ShowAtPoint(Vector2 world, VisualElement content)
+        {
+            var wasOpen = style.display == DisplayStyle.Flex;
+            box.Clear();
+            box.Add(content);
+            Content = content;
+            var origin = parent != null ? parent.worldBound.position : Vector2.zero;
+            box.style.top = world.y - origin.y;
+            box.style.right = StyleKeyword.Auto;
+            box.style.left = world.x - origin.x;
+            style.display = DisplayStyle.Flex;
+            if (!wasOpen) BringToFront();
+        }
+
+        void KeepInside()
+        {
+            var b = box.layout;
+            var w = layout.width;
+            var h = layout.height;
+            if (float.IsNaN(b.height) || float.IsNaN(h) || h <= 0f) return;
+            if (b.yMax > h + 0.5f) box.style.top = Mathf.Max(0f, h - b.height - 4f);
+            if (box.style.left.keyword != StyleKeyword.Auto && b.xMax > w + 0.5f) box.style.left = Mathf.Max(0f, w - b.width - 4f);
         }
 
         public void Hide()
@@ -169,6 +196,14 @@ namespace PosingStudio
             if (open >= 0) menus[open].title.RemoveFromClassList("menubar__title--open");
             open = -1;
             layer.Show(anchor, BuildList(entries), alignRight);
+        }
+
+        /// <summary>クリックした位置にメニューを出す（右クリックのメニュー）</summary>
+        public void ShowAtPoint(Vector2 world, IEnumerable<MenuEntry> entries)
+        {
+            if (open >= 0) menus[open].title.RemoveFromClassList("menubar__title--open");
+            open = -1;
+            layer.ShowAtPoint(world, BuildList(entries));
         }
 
         VisualElement BuildList(IEnumerable<MenuEntry> entries)

@@ -1393,6 +1393,9 @@ namespace PosingStudio
         /// <summary>ワークスペースの + ボタンの下に追加メニューを出す</summary>
         public void ShowAddMenu(VisualElement anchor) => MenuBar.ShowAt(anchor, AddMenuEntries());
 
+        /// <summary>ワークスペースの空いた所の右クリック: その位置に追加メニューを出す</summary>
+        public void ShowAddMenuAt(Vector2 world) => MenuBar.ShowAtPoint(world, AddMenuEntries());
+
         /// <summary>Shift+A: メニューバーの「追加」を開く</summary>
         public void OpenAddMenu() => MenuBar.OpenByTitle("追加");
 
@@ -2058,6 +2061,8 @@ namespace PosingStudio
         }
 
         public bool IsPopupOpen => popupLayer.IsOpen;
+        /// <summary>自動テスト用: 開いている窓（メニュー）の画面上の範囲</summary>
+        public Rect PopupContentBound => popupLayer.Content != null ? popupLayer.Content.worldBound : default;
         public bool IsCameraPopupOpen => popupLayer.IsOpen && popupLayer.Content == cameraPopup;
         public void ClosePopup() => popupLayer.Hide();
 

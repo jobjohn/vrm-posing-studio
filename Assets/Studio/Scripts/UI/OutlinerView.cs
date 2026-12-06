@@ -96,6 +96,14 @@ namespace PosingStudio
             list.itemsChosen += OnChosen;
             Add(list);
 
+            // 行のない所（下の空いた所・見出し）の右クリックで、その場に追加メニュー。行の右クリックは行のメニュー（行の側で止める）
+            RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 1) return;
+                ui.ShowAddMenuAt(e.position);
+                e.StopPropagation();
+            });
+
             app.ModelChanged += Rebuild;
             app.Objects.ListChanged += Rebuild;
             app.SelectionChanged += SyncSelection;
