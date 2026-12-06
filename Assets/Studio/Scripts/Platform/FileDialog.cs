@@ -10,6 +10,7 @@ namespace PosingStudio
         public const string PoseFilter = "ポーズ (*.json)\0*.json\0すべてのファイル (*.*)\0*.*\0\0";
         public const string ImageFilter = "画像 (*.png;*.jpg;*.jpeg)\0*.png;*.jpg;*.jpeg\0すべてのファイル (*.*)\0*.*\0\0";
         public const string SceneFilter = "シーン (*.vpscene)\0*.vpscene\0すべてのファイル (*.*)\0*.*\0\0";
+        public const string WorkspaceFilter = "ワークスペース (*.vpworkspace)\0*.vpworkspace\0すべてのファイル (*.*)\0*.*\0\0";
 
         public static string OpenFile(string title, string filter, string initialDirectory = null)
         {

@@ -7,7 +7,9 @@ namespace PosingStudio
     public sealed class Splitter : VisualElement
     {
         readonly VisualElement target;
-        readonly bool targetIsLeft;
+        bool targetIsLeft;
+        /// <summary>パネルが境目の左にあるか（左右を入れ替えたときに変える）</summary>
+        public bool TargetIsLeft { get => targetIsLeft; set => targetIsLeft = value; }
         readonly float min;
         readonly float max;
         readonly string prefsKey;

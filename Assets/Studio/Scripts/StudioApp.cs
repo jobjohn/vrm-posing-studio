@@ -648,6 +648,7 @@ namespace PosingStudio
             UI.ShowGuide = PlayerPrefs.GetInt("view.guide", 1) == 1;
             UI.SetOutlinerVisible(PlayerPrefs.GetInt("view.outliner", 1) == 1);
             UI.SetPanelVisible(PlayerPrefs.GetInt("view.panel", 1) == 1);
+            UI.SetWorkspaceOnRight(PlayerPrefs.GetInt("view.workspaceRight", 1) == 1);
             SelectionChanged?.Invoke();
             viewPrefsLoaded = true;
         }
@@ -663,6 +664,7 @@ namespace PosingStudio
             PlayerPrefs.SetInt("view.guide", UI.ShowGuide ? 1 : 0);
             PlayerPrefs.SetInt("view.outliner", UI.OutlinerVisible ? 1 : 0);
             PlayerPrefs.SetInt("view.panel", UI.PanelVisible ? 1 : 0);
+            PlayerPrefs.SetInt("view.workspaceRight", UI.WorkspaceOnRight ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -1592,6 +1594,9 @@ namespace PosingStudio
                         if (Loading) pendingDropModel = f;
                         else RequestLoadModel(f);
                         return;
+                    case ".vpworkspace":
+                        OpenWorkspace(f);
+                        return;
                     case ".vpscene":
                         OpenScene(f);
                         return;
@@ -1605,7 +1610,7 @@ namespace PosingStudio
                         return;
                 }
             }
-            SetStatus("対応していないファイルです（.vrm / .json / .vpscene / .png / .jpg）");
+            SetStatus("対応していないファイルです（.vrm / .json / .vpscene / .vpworkspace / .png / .jpg）");
         }
 
         // ================================================================ 最近開いたファイル
@@ -1647,6 +1652,7 @@ namespace PosingStudio
                 return;
             }
             if (path.EndsWith("." + SceneExtension, StringComparison.OrdinalIgnoreCase)) OpenScene(path);
+            else if (path.EndsWith("." + WorkspaceExtension, StringComparison.OrdinalIgnoreCase)) OpenWorkspace(path);
             else RequestLoadModel(path);
         }
 

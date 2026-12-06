@@ -30,6 +30,7 @@ namespace PosingStudio
         UIDocument document;
         VisualElement root;
         VisualElement viewport;
+        VisualElement body;
         VisualElement guide;
         Label guideLabel;
         readonly VisualElement[] guideShades = new VisualElement[4];
@@ -277,14 +278,12 @@ namespace PosingStudio
             openButton = AddButton(top, "VRM を開く", app.OpenModelDialog, "btn--primary", "btn--small");
             IconButton(top, Icons.Camera, "撮影 (P)", () => app.TakeCapture(), "btn--accent", "btn--small");
 
-            // 本体: [ワークスペース | ビューポート | タブ | インスペクタ]。パネルの幅は境目のドラッグで変えられる
-            var body = Add(app_, "body");
+            // 本体: 既定は [インスペクタ | タブ | ビューポート | ワークスペース]（表示メニューで左右を入れ替え）。パネルの幅は境目のドラッグで変えられる
+            body = Add(app_, "body");
             body.pickingMode = PickingMode.Ignore;
 
             Outliner = new OutlinerView(app, this);
-            body.Add(Outliner);
             OutlinerSplitter = new Splitter(Outliner, true, 160, 520, "ui.outlinerWidth");
-            body.Add(OutlinerSplitter);
 
             viewport = Add(body, "viewport");
             viewport.pickingMode = PickingMode.Ignore;
@@ -293,11 +292,10 @@ namespace PosingStudio
             panel.AddToClassList("panel");
             ParameterPanel = panel;
             PanelSplitter = new Splitter(panel, false, 280, 640, "ui.panelWidth");
-            body.Add(PanelSplitter);
 
-            // タブはインスペクタの左に縦に並べる
+            // タブはインスペクタとビューポートの間に縦に並べる
             rail = Add(body, "rail");
-            body.Add(panel);
+            ArrangeBody();
             for (var i = 0; i < TabNames.Length; i++)
             {
                 var index = i;
@@ -1804,6 +1802,11 @@ namespace PosingStudio
                     new MenuEntry("シーンを開く…", "Ctrl+Shift+O", app.OpenSceneDialog),
                     new MenuEntry("シーンを保存…", "Ctrl+Shift+S", app.SaveSceneDialog),
                     sep,
+                    new MenuEntry("新しいワークスペース", null, app.NewWorkspace),
+                    new MenuEntry("ワークスペースを開く…", null, app.OpenWorkspaceDialog),
+                    new MenuEntry(app.CurrentWorkspacePath != null ? $"ワークスペースを上書き保存（{Path.GetFileNameWithoutExtension(app.CurrentWorkspacePath)}）" : "ワークスペースを上書き保存", null, app.SaveWorkspace, () => app.CurrentWorkspacePath != null),
+                    new MenuEntry("ワークスペースに名前を付けて保存…", null, app.SaveWorkspaceDialog),
+                    sep,
                     new MenuEntry("ポーズファイルを読み込む…", null, app.ImportPoseDialog, HasModel),
                     new MenuEntry("ポーズファイルに書き出す…", null, () => app.ExportPoseDialog(includeExpressions.value), HasModel),
                     new MenuEntry("ライブラリに追加…", "Ctrl+S", FocusPoseSave, HasModel),
@@ -1865,6 +1868,9 @@ namespace PosingStudio
                 new MenuEntry("ワークスペース", null, () => SetOutlinerVisible(!OutlinerVisible), null, () => OutlinerVisible),
                 new MenuEntry("インスペクタ", "N", () => SetPanelVisible(!PanelVisible), null, () => PanelVisible),
                 new MenuEntry("ビューポートを最大化", "Ctrl+Space", ToggleMaximizeViewport, null, () => !PanelVisible && !OutlinerVisible),
+                sep,
+                new MenuEntry("ワークスペースを右・インスペクタを左に置く", null, () => SetWorkspaceOnRight(true), null, () => WorkspaceOnRight),
+                new MenuEntry("ワークスペースを左・インスペクタを右に置く", null, () => SetWorkspaceOnRight(false), null, () => !WorkspaceOnRight),
                 sep,
                 new MenuEntry($"UI を大きく（いま {Mathf.RoundToInt(UiScale * 100)}%）", "Ctrl++", () => StepUiScale(1), () => UiScale < UiScales[UiScales.Length - 1]),
                 new MenuEntry("UI を小さく", "Ctrl+-", () => StepUiScale(-1), () => UiScale > UiScales[0]),
@@ -2004,6 +2010,48 @@ namespace PosingStudio
             var maximize = PanelVisible || OutlinerVisible;
             SetPanelVisible(!maximize);
             SetOutlinerVisible(!maximize);
+        }
+
+        /// <summary>ワークスペースを右・インスペクタを左に置く（既定）。false でワークスペースが左・インスペクタが右</summary>
+        public bool WorkspaceOnRight { get; private set; } = true;
+
+        public void SetWorkspaceOnRight(bool on)
+        {
+            if (WorkspaceOnRight == on) return;
+            WorkspaceOnRight = on;
+            ArrangeBody();
+            app.SaveViewPrefs();
+        }
+
+        /// <summary>本体の並びを WorkspaceOnRight に合わせて組み直す</summary>
+        void ArrangeBody()
+        {
+            if (body == null) return;
+            body.Clear();
+            var panel = ParameterPanel;
+            if (WorkspaceOnRight)
+            {
+                // [インスペクタ | タブ | ビューポート | ワークスペース]
+                body.Add(panel);
+                body.Add(rail);
+                body.Add(PanelSplitter);
+                body.Add(viewport);
+                body.Add(OutlinerSplitter);
+                body.Add(Outliner);
+            }
+            else
+            {
+                // [ワークスペース | ビューポート | タブ | インスペクタ]
+                body.Add(Outliner);
+                body.Add(OutlinerSplitter);
+                body.Add(viewport);
+                body.Add(PanelSplitter);
+                body.Add(rail);
+                body.Add(panel);
+            }
+            OutlinerSplitter.TargetIsLeft = !WorkspaceOnRight;
+            PanelSplitter.TargetIsLeft = WorkspaceOnRight;
+            body.EnableInClassList("body--swapped", WorkspaceOnRight);
         }
 
         public void SetOutlinerVisible(bool on)

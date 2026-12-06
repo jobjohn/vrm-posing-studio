@@ -37,6 +37,7 @@ namespace PosingStudio
         readonly StudioUI ui;
         readonly ListView list;
         readonly Label count;
+        readonly Label title;
         readonly List<Item> items = new List<Item>();
         bool syncing;
 
@@ -48,7 +49,7 @@ namespace PosingStudio
 
             var header = new VisualElement();
             header.AddToClassList("outliner__header");
-            var title = new Label("ワークスペース");
+            title = new Label("ワークスペース");
             title.AddToClassList("outliner__title");
             header.Add(title);
             var spacer = new VisualElement();
@@ -100,6 +101,15 @@ namespace PosingStudio
             app.SelectionChanged += SyncSelection;
             Rebuild();
         }
+
+        /// <summary>見出しに開いているワークスペースファイルの名前を出す（null なら「ワークスペース」）</summary>
+        public void SetFileName(string path)
+        {
+            title.text = string.IsNullOrEmpty(path) ? "ワークスペース" : System.IO.Path.GetFileNameWithoutExtension(path);
+            title.tooltip = string.IsNullOrEmpty(path) ? null : path;
+        }
+
+        public string TitleText => title.text;
 
         // ================================================================ 一覧
 
