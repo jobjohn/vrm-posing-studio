@@ -108,6 +108,10 @@ namespace PosingStudio
         Button pinButton;
         Button pinHandsButton;
         Button snapButton;
+        Button perspectiveButton;
+        VisualElement perspectivePanel;
+        Slider perspectiveSlider;
+        DropdownField perspectiveTarget;
         Button lastSessionButton;
         VisualElement recentBox;
         Button guideButton;
@@ -468,9 +472,13 @@ namespace PosingStudio
             fingersButton = IconButton(tools, Icons.Hand, "指", app.ToggleFingers, "tool");
             pinButton = IconButton(tools, Icons.Pin, "足を固定", app.TogglePinFeet, "tool");
             pinHandsButton = IconButton(tools, Icons.Pin, "手を固定", app.TogglePinHands, "tool");
-            snapButton = IconButton(tools, Icons.Snap, "吸着", app.ToggleSnapMode, "tool");
             Add(tools, "vp-tools__sep");
             guideButton = IconButton(tools, Icons.Frame, "撮影範囲", ToggleGuide, "tool");
+            perspectiveButton = IconButton(tools, Icons.Perspective, "パース", app.TogglePerspective, "tool");
+            // 吸着は表示の切り替えではなく「選んだものを面に付ける」操作なので、少し離して別の枠に置く
+            var actions = Add(tools, "vp-actions");
+            snapButton = IconButton(actions, Icons.Snap, "吸着", app.ToggleSnapMode, "tool", "tool--action");
+            BuildPerspectivePanel();
             modeMove.tooltip = "IK モード: 関節をドラッグして動かす (Tab)";
             modeRotate.tooltip = "FK モード: ボーンを回転だけで動かす (Tab)";
             bonesButton.tooltip = "関節の球と骨の線を表示 (H)";
@@ -479,6 +487,7 @@ namespace PosingStudio
             pinHandsButton.tooltip = "腰や背骨を動かしても手首をその場に残す";
             snapButton.tooltip = "吸着 (V): 手・指・足・物体を選んでから押すと、吸着できる面に黄色い点が出ます。点の面をクリックすると、手のひら・足の裏・物体の底がそこに付きます（Esc でやめる。Ctrl+クリックならボタンなしでも）";
             guideButton.tooltip = "撮影される範囲の枠を表示 (B)";
+            perspectiveButton.tooltip = "パース表示: 画角を広げてカメラを寄せ、中心に選んだ部位より手前を大きく見せる（強さと中心は下に出る欄で選ぶ）";
 
             // 右上: カメラ（押すと視点の一覧）と向きのギズモ
             var right = Add(viewport, "vp-right");
@@ -1586,6 +1595,10 @@ namespace PosingStudio
             pinButton.EnableInClassList("btn--on", app.PinFeet);
             pinHandsButton.EnableInClassList("btn--on", app.PinHands);
             snapButton.EnableInClassList("btn--on", app.SnapPicking);
+            perspectiveButton.EnableInClassList("btn--on", app.PerspectiveMode);
+            perspectivePanel.style.display = app.PerspectiveMode ? DisplayStyle.Flex : DisplayStyle.None;
+            perspectiveSlider.SetValueWithoutNotify(app.PerspectiveFov);
+            perspectiveTarget.SetValueWithoutNotify(StudioApp.PerspectiveTargets[app.PerspectiveTarget].Label);
             guideButton.EnableInClassList("btn--on", ShowGuide);
 
             var obj = app.SelectedObject;
@@ -2238,6 +2251,30 @@ namespace PosingStudio
             l.AddToClassList("value");
             parent.Add(l);
             return l;
+        }
+
+        /// <summary>パース表示の欄（ビューポート左上、ボタンの下）: 強さ（画角）と中心の部位</summary>
+        void BuildPerspectivePanel()
+        {
+            perspectivePanel = Add(viewport, "vp-perspective");
+            var title = new Label("パース");
+            title.AddToClassList("vp-perspective__title");
+            perspectivePanel.Add(title);
+            var labels = new List<string>();
+            foreach (var t in StudioApp.PerspectiveTargets) labels.Add(t.Label);
+            perspectiveTarget = new DropdownField("中心", labels, app.PerspectiveTarget);
+            perspectiveTarget.tooltip = "ここに選んだ部位の大きさはそのままに、それより手前を大きく、奥を小さく見せます";
+            perspectiveTarget.RegisterValueChangedCallback(_ => app.SetPerspectiveTarget(perspectiveTarget.index));
+            perspectivePanel.Add(perspectiveTarget);
+            perspectiveSlider = new Slider("強さ", StudioApp.PerspectiveMinFov, StudioApp.PerspectiveMaxFov) { showInputField = true };
+            perspectiveSlider.tooltip = "画角（度）。大きいほどパースが強くなります";
+            perspectiveSlider.SetValueWithoutNotify(app.PerspectiveFov);
+            perspectiveSlider.RegisterValueChangedCallback(e => app.SetPerspectiveFov(Mathf.Round(e.newValue)));
+            perspectivePanel.Add(perspectiveSlider);
+            var row = Add(perspectivePanel, "row");
+            AddButton(row, "中心に向け直す", app.AimAtPerspectiveTarget, "grow", "btn--small");
+            AddButton(row, "やめる", app.TogglePerspective, "grow", "btn--small");
+            perspectivePanel.style.display = DisplayStyle.None;
         }
 
         Slider AddSlider(VisualElement parent, string label, float min, float max, Func<float> get, Action<float> set, List<Action> refreshers)

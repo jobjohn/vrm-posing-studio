@@ -77,6 +77,9 @@ namespace PosingStudio
         static string LimbName(HumanBodyBones l) => IsHand(l) ? (l == HumanBodyBones.LeftHand ? "左手" : "右手") : (l == HumanBodyBones.LeftFoot ? "左足" : "右足");
 
         /// <summary>吸着先を選んでいる間に、選んでいるものが変わったらやめる（毎フレーム）</summary>
+        /// <summary>自動テスト用: マウスの代わりにこの画面位置で点と丸を出す</summary>
+        public Vector2? SnapPreviewAt { get; set; }
+
         void UpdateSnapPick(Vector2 mouse, bool overUI)
         {
             if (!SnapPicking) return;
@@ -92,7 +95,9 @@ namespace PosingStudio
                 pickSurface = ModelSurface.Build(Model);
                 ShowSnapDots();
             }
-            // カーソルの下の吸着先に、大きめの丸を出す
+            if (SnapPreviewAt.HasValue) { mouse = SnapPreviewAt.Value; overUI = false; }
+            // カーソルの近くの面にだけ細かい点を出し、カーソルの下の吸着先に大きめの丸を出す
+            SnapDots.Refresh(Camera, overUI ? (Vector2?)null : mouse);
             if (!overUI && FindSnapTarget(Camera.ScreenPointToRay(mouse), pickSurface, out var h)) SnapDots.SetCursor(h.Point, h.Normal);
             else SnapDots.HideCursor();
         }
@@ -106,14 +111,14 @@ namespace PosingStudio
             if (pickSurface != null)
             {
                 var limb = pickLimb;
-                pickSurface.Sample(0.028f * s, limb.HasValue ? b => InLimb(limb.Value, b) : (Func<HumanBodyBones?, bool>)null, points, normals);
+                pickSurface.Sample(0.011f * s, limb.HasValue ? b => InLimb(limb.Value, b) : (Func<HumanBodyBones?, bool>)null, points, normals);
             }
             foreach (var o in Objects.Items)
             {
                 if (o == pickObject || !o.Data.visible || o.Filter == null || o.Filter.sharedMesh == null || o.Collider == null || !o.Collider.enabled) continue;
-                ModelSurface.SampleMesh(o.Filter.sharedMesh, o.Transform.localToWorldMatrix, 0.04f * s, 2500, points, normals);
+                ModelSurface.SampleMesh(o.Filter.sharedMesh, o.Transform.localToWorldMatrix, 0.014f * s, 12000, points, normals);
             }
-            SnapDots.Show(points, normals, 0.0045f * s);
+            SnapDots.Show(points, normals, 0.0026f * s);
             pickBuiltAt = Time.unscaledTime;
         }
 

@@ -1396,6 +1396,7 @@ namespace PosingStudio
             Check(app.Objects.Items.Count == 0, $"undo goes back to before opening the workspace ({app.Objects.Items.Count})");
             yield return PoseTabTest(app);
             yield return SnapTest(app);
+            yield return PerspectiveTest(app);
             app.OpenWorkspace(wsPath);
             yield return Frames(2);
             // ワークスペースファイルではないものは開かない（今の物体はそのまま）
@@ -1468,6 +1469,48 @@ namespace PosingStudio
         }
 
         /// <summary>
+        /// パース表示: 入れると画角が広がり、中心の部位を向いてそこを回る中心にし、その部位の見た目の大きさは変わらない。
+        /// 強さを変えても同じ。中心を変えると向き直す。やめると元の画角に戻る
+        /// </summary>
+        static IEnumerator PerspectiveTest(StudioApp app)
+        {
+            var m = app.Model;
+            var rig = app.CameraRig;
+            app.FrameCamera("全身");
+            yield return Frames(2);
+            var fov0 = rig.FieldOfView;
+            var camPos0 = rig.transform.position;
+            app.SetPerspectiveTarget(Array.FindIndex(StudioApp.PerspectiveTargets, p => p.Label == "右手"));
+            app.SetPerspectiveFov(75f);
+            var hand = m.GetBone(HumanBodyBones.RightHand).position;
+            // 見た目の大きさ ∝ 1 / (距離 × tan(画角/2))
+            float Size(float dist) => 1f / (dist * Mathf.Tan(rig.FieldOfView * 0.5f * Mathf.Deg2Rad));
+            var size0 = Size(Vector3.Distance(camPos0, hand));
+            app.TogglePerspective();
+            yield return Frames(2);
+            var size1 = Size(Vector3.Distance(rig.transform.position, hand));
+            Check(app.PerspectiveMode && Mathf.Abs(rig.FieldOfView - 75f) < 0.1f && Vector3.Distance(rig.Pivot, hand) < 0.01f,
+                $"perspective widens the view and centers on the right hand (fov {rig.FieldOfView:F0}, pivot off {Vector3.Distance(rig.Pivot, hand):F3} m)");
+            Check(Mathf.Abs(size1 / size0 - 1f) < 0.02f, $"the right hand keeps its size on screen ({size1 / size0:F3})");
+            app.SetPerspectiveFov(95f);
+            yield return Frames(2);
+            var size2 = Size(Vector3.Distance(rig.transform.position, hand));
+            Check(Mathf.Abs(rig.FieldOfView - 95f) < 0.1f && Mathf.Abs(size2 / size0 - 1f) < 0.02f, $"a stronger perspective still keeps the hand size ({size2 / size0:F3})");
+            yield return Shot("35_perspective");
+            CheckTextFit("perspective panel");
+            app.SetPerspectiveTarget(Array.FindIndex(StudioApp.PerspectiveTargets, p => p.Label == "顔"));
+            yield return Frames(2);
+            var head = m.GetBone(HumanBodyBones.Head).position;
+            Check(Vector3.Distance(rig.Pivot, head) < 0.01f, "choosing the face re-centers on the head");
+            yield return Shot("36_perspective_face");
+            app.TogglePerspective();
+            yield return Frames(2);
+            Check(!app.PerspectiveMode && Mathf.Abs(rig.FieldOfView - fov0) < 0.1f, $"turning it off restores the field of view ({rig.FieldOfView:F0} / {fov0:F0})");
+            app.FrameCamera("全身");
+            yield return Frames(2);
+        }
+
+        /// <summary>
         /// 吸着: 選んでから V で吸着先選びが始まり、黄色い点が出る。左手を左の腰の面に付ける（手のひらが面に触れ、指が曲がる、手の向きは前腕に合う）・
         /// 付けたら終わる・取り消しで戻る・手の向きを合わせないオプション・物体（箱・FBX）を頭や肩に吸着してボーンに付ける
         /// </summary>
@@ -1483,7 +1526,7 @@ namespace PosingStudio
             app.Select(HumanBodyBones.LeftIndexIntermediate);
             Check(app.SnapLimb == HumanBodyBones.LeftHand, "selecting a finger snaps its hand");
             yield return Keys(Key.V);
-            Check(app.SnapPicking && app.SnapDots.Count > 300, $"V starts picking and shows dots on snappable surfaces ({app.SnapDots.Count} dots)");
+            Check(app.SnapPicking && app.SnapDots.CandidateCount > 3000, $"V starts picking and finds fine dot spots on snappable surfaces ({app.SnapDots.CandidateCount} spots)");
             var hand = m.GetBone(HumanBodyBones.LeftHand);
             var before = hand.position;
             var hips = m.GetBone(HumanBodyBones.Hips);
@@ -1494,14 +1537,25 @@ namespace PosingStudio
             // 揺れ物（髪）が落ち着き、点が焼き直される（1 秒ごと）のを待つ
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Frames(2);
+            // 点はカーソルの近くにだけ出る: 腰の上にカーソルを置くと点が出て、何もない所では出ない
+            app.SnapPreviewAt = (Vector2)app.Camera.WorldToScreenPoint(waist.position + side * 0.12f);
+            yield return Frames(3);
+            var near = app.SnapDots.Count;
+            app.SnapPreviewAt = new Vector2(8f, 8f);
+            yield return Frames(3);
+            var far = app.SnapDots.Count;
+            Check(near > 20 && near < app.SnapDots.CandidateCount / 4 && far == 0, $"dots show only near the cursor ({near} near, {far} far from the body, {app.SnapDots.CandidateCount} spots)");
+            app.SnapPreviewAt = (Vector2)app.Camera.WorldToScreenPoint(waist.position + side * 0.12f);
+            yield return Frames(3);
             yield return Shot("33_snap_dots");
+            app.SnapPreviewAt = null;
             // 左（モデルの -X。VRM は +Z を向くので左は -X）の外から腰の横へ水平に光線を当てる。手前の左腕は自分の腕なので無視される
             var ray = new Ray(waist.position + side * 1.2f, -side);
             var t0 = Time.realtimeSinceStartup;
             var ok = app.SnapSelected(ray);
             var ms = (Time.realtimeSinceStartup - t0) * 1000f;
             yield return Frames(2);
-            Check(!app.SnapPicking && app.SnapDots.Count == 0, "snapping ends the picking and hides the dots");
+            Check(!app.SnapPicking && app.SnapDots.Count == 0 && app.SnapDots.CandidateCount == 0, "snapping ends the picking and hides the dots");
             var middle = m.GetBone(HumanBodyBones.LeftMiddleProximal);
             var palm = (hand.position + middle.position) * 0.5f;
             var distToHip = Vector3.Distance(palm, app.LastSnapPoint);
