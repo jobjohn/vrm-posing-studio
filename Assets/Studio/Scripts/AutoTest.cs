@@ -1380,6 +1380,7 @@ namespace PosingStudio
             yield return Keys(Key.LeftCtrl, Key.Z);
             Check(app.Objects.Items.Count == 0, $"undo goes back to before opening the workspace ({app.Objects.Items.Count})");
             yield return PoseTabTest(app);
+            yield return SnapTest(app);
             app.OpenWorkspace(wsPath);
             yield return Frames(2);
             // ワークスペースファイルではないものは開かない（今の物体はそのまま）
@@ -1448,6 +1449,51 @@ namespace PosingStudio
             m.ApplyPose(savedPose, StudioModel.ApplyParts.All);
             m.Root.SetPositionAndRotation(rootPos, rootRot);
             rig.Set(pivot, yaw, pitch, dist);
+            yield return Frames(2);
+        }
+
+        /// <summary>吸着: 左手を左の腰の面に付ける（手のひらが面に触れ、指が曲がる）・取り消しで戻る・V でモード切り替え</summary>
+        static IEnumerator SnapTest(StudioApp app)
+        {
+            var m = app.Model;
+            var savedPose = m.ToPoseData("", true);
+            app.ApplyPreset(Array.Find(PoseLibrary.Presets, p => p.Name == "T ポーズ"));
+            yield return Frames(2);
+            yield return Keys(Key.V);
+            Check(app.SnapMode, "V turns on the snap mode");
+            app.Select(HumanBodyBones.LeftIndexIntermediate);
+            Check(app.SnapLimb == HumanBodyBones.LeftHand, "selecting a finger snaps its hand");
+            var hand = m.GetBone(HumanBodyBones.LeftHand);
+            var before = hand.position;
+            var hips = m.GetBone(HumanBodyBones.Hips);
+            // 左（モデルの -X。VRM は +Z を向くので左は -X）の外から腰の横へ水平に光線を当てる。手前の左腕は自分の腕なので無視される
+            var side = -m.Root.right;
+            var waist = m.GetBone(HumanBodyBones.Spine);
+            var ray = new Ray(waist.position + side * 1.2f, -side);
+            var t0 = Time.realtimeSinceStartup;
+            var ok = app.SnapSelected(ray);
+            var ms = (Time.realtimeSinceStartup - t0) * 1000f;
+            yield return Frames(2);
+            var middle = m.GetBone(HumanBodyBones.LeftMiddleProximal);
+            var palm = (hand.position + middle.position) * 0.5f;
+            var distToHip = Vector3.Distance(palm, app.LastSnapPoint);
+            Check(ok && app.UI.StatusText.Contains("吸着") && !app.UI.StatusText.Contains("ひじ"), $"clicking the hip snaps the left hand ({app.UI.StatusText}, {ms:F0} ms)");
+            Check(Vector3.Distance(before, hand.position) > 0.2f && distToHip < 0.05f, $"the palm lands on the clicked point ({distToHip:F3} m)");
+            Log($"  palm·side {Vector3.Dot(hand.rotation * Vector3.down, side):F2}, fingers·down {Vector3.Dot(hand.rotation * Vector3.left, Vector3.down):F2}/{Vector3.Dot(hand.rotation * Vector3.right, Vector3.down):F2}, upperarm-hand {Vector3.Distance(m.GetBone(HumanBodyBones.LeftUpperArm).position, hand.position):F3}, arm length {Vector3.Distance(m.GetBone(HumanBodyBones.LeftUpperArm).position, m.GetBone(HumanBodyBones.LeftLowerArm).position) + Vector3.Distance(m.GetBone(HumanBodyBones.LeftLowerArm).position, hand.position):F3}, hand-waist {Vector3.Distance(hand.position, waist.position):F3}");
+            var curls = m.GetHand(true).curl;
+            Log($"  snapped finger curls: {string.Join(", ", curls.Select(c => c.ToString("F2")))}");
+            app.FrameCamera("全身");
+            app.CameraRig.Set(waist.position, m.Root.eulerAngles.y + 180f - 55f, 5f, 1.3f);
+            yield return Frames(20);
+            yield return Shot("32_snap_hand_hip");
+            yield return Keys(Key.LeftCtrl, Key.Z);
+            Check(Vector3.Distance(before, hand.position) < 0.01f, "undo brings the hand back");
+            // 何もない所では吸着しない
+            Check(!app.SnapSelected(new Ray(hips.position + Vector3.up * 5f, Vector3.up)), "snapping at empty space does nothing");
+            yield return Keys(Key.V);
+            Check(!app.SnapMode, "V turns off the snap mode");
+            m.ApplyPose(savedPose, StudioModel.ApplyParts.All);
+            app.FrameCamera("全身");
             yield return Frames(2);
         }
 

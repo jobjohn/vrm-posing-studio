@@ -240,6 +240,9 @@ namespace PosingStudio
         }
 
         /// <summary>低い方の足が床に着くよう腰の高さを合わせる（T ポーズで立っていたときの足首・つま先の高さが基準）</summary>
+
+        /// <summary>立っているときの足首の高さ（足の裏から足首まで）</summary>
+        public float RestAnkleHeight(HumanBodyBones foot) => restHeights.TryGetValue(foot, out var h) ? Mathf.Max(0.02f, h) : 0.08f * HipsHeight / 0.85f;
         public void GroundFeet()
         {
             var lowest = float.MaxValue;
@@ -283,6 +286,17 @@ namespace PosingStudio
         static readonly float[] SpreadWeights = { 0.3f, 1f, 0.25f, -0.6f, -1f };
         const float SpreadMax = 18f;
 
+
+        /// <summary>指先の位置（先の関節から、骨の向きに少し伸ばした所）。finger: 0=親指 … 4=小指</summary>
+        public bool TryGetFingerTip(bool left, int finger, out Vector3 tip)
+        {
+            tip = default;
+            var distalB = BoneInfo.Finger(left, finger, 2);
+            if (!bones.TryGetValue(distalB, out var distal) || !bones.TryGetValue(BoneInfo.Finger(left, finger, 1), out var mid)) return false;
+            var dir = restDirs.TryGetValue(distalB, out var d) ? d : (left ? Vector3.right : Vector3.left);
+            tip = distal.position + distal.rotation * dir * (Vector3.Distance(mid.position, distal.position) * 0.9f);
+            return true;
+        }
         public HandParams GetHand(bool left) => left ? LeftHand : RightHand;
 
         public void ApplyHand(bool left, HandParams p)

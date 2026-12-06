@@ -108,6 +108,7 @@ namespace PosingStudio
         Button fingersButton;
         Button pinButton;
         Button pinHandsButton;
+        Button snapButton;
         Button lastSessionButton;
         VisualElement recentBox;
         Button guideButton;
@@ -467,6 +468,7 @@ namespace PosingStudio
             fingersButton = IconButton(tools, Icons.Hand, "指", app.ToggleFingers, "tool");
             pinButton = IconButton(tools, Icons.Pin, "足を固定", app.TogglePinFeet, "tool");
             pinHandsButton = IconButton(tools, Icons.Pin, "手を固定", app.TogglePinHands, "tool");
+            snapButton = IconButton(tools, Icons.Snap, "吸着", app.ToggleSnapMode, "tool");
             Add(tools, "vp-tools__sep");
             guideButton = IconButton(tools, Icons.Frame, "撮影範囲", ToggleGuide, "tool");
             modeMove.tooltip = "IK モード: 関節をドラッグして動かす (Tab)";
@@ -475,6 +477,7 @@ namespace PosingStudio
             fingersButton.tooltip = "指の関節を表示";
             pinButton.tooltip = "腰や背骨を動かしても足首をその場に残す";
             pinHandsButton.tooltip = "腰や背骨を動かしても手首をその場に残す";
+            snapButton.tooltip = "吸着 (V): 手か足を選んで体や物体の面をクリックすると、そこに手のひら・足の裏が付く（Ctrl+クリックでも）";
             guideButton.tooltip = "撮影される範囲の枠を表示 (B)";
 
             // 右上: カメラ（押すと視点の一覧）と向きのギズモ
@@ -1239,6 +1242,16 @@ namespace PosingStudio
         {
             var id = o.Id;
             var s = Section(objectPage, "見た目");
+            if (o.IsModel)
+            {
+                // モデルはファイルの色・テクスチャのまま。影の設定だけ
+                var file = Hint(s, "ファイル: " + Path.GetFileName(o.Data.modelPath ?? ""));
+                file.tooltip = o.Data.modelPath;
+                AddShadowToggles(s, o);
+                Hint(s, "FBX の形・色・テクスチャ（png / jpg）をそのまま使います。ボーンやアニメーションは読みません。");
+                BuildAttachSettings(o);
+                return;
+            }
             var shapes = new List<string>();
             for (var k = (int)SceneObjectKind.Floor; k <= (int)SceneObjectKind.Sphere; k++) shapes.Add(SceneObjects.KindNames[k]);
             var shape = new DropdownField("形", shapes, (int)o.Data.kind - (int)SceneObjectKind.Floor);
@@ -1247,6 +1260,12 @@ namespace PosingStudio
             AddColor(s, "色", () => o.Data.color, c => app.EditObject(o, d => d.color = c, $"obj{id}-color"), objectRefreshers);
             AddSlider(s, "なめらかさ", 0, 1, () => o.Data.smoothness, v => app.EditObject(o, d => d.smoothness = v, $"obj{id}-smooth"), objectRefreshers);
             AddSlider(s, "金属っぽさ", 0, 1, () => o.Data.metallic, v => app.EditObject(o, d => d.metallic = v, $"obj{id}-metal"), objectRefreshers);
+            AddShadowToggles(s, o);
+            BuildAttachSettings(o);
+        }
+
+        void AddShadowToggles(VisualElement s, SceneObject o)
+        {
             var cast = new Toggle { text = "影を落とす", value = o.Data.castShadows };
             cast.RegisterValueChangedCallback(e => app.EditObject(o, d => d.castShadows = e.newValue, null));
             objectRefreshers.Add(() => cast.SetValueWithoutNotify(o.Data.castShadows));
@@ -1262,7 +1281,7 @@ namespace PosingStudio
             var id = o.Id;
             var s = Section(objectPage, "エフェクト");
             var kinds = new List<string>();
-            for (var k = (int)SceneObjectKind.Fire; k < SceneObjects.KindNames.Length; k++) kinds.Add(SceneObjects.KindNames[k]);
+            for (var k = (int)SceneObjectKind.Fire; k <= (int)SceneObjectKind.Sparkles; k++) kinds.Add(SceneObjects.KindNames[k]);
             var kind = new DropdownField("種類", kinds, (int)o.Data.kind - (int)SceneObjectKind.Fire);
             kind.RegisterValueChangedCallback(e => app.EditObject(o, d =>
             {
@@ -1285,7 +1304,12 @@ namespace PosingStudio
             Hint(s, EffectFactory.HasFlowDirection(o.Data.kind)
                 ? "向き（R で回転）の方向へ流れます。位置は降らせる範囲の中心です。"
                 : "大きさ・量・速さで印象が変わります。止めると、撮るたびに同じ形で写ります。");
+            BuildAttachSettings(o);
+        }
 
+        /// <summary>「ボーンに付ける」（エフェクト・形・モデル）</summary>
+        void BuildAttachSettings(SceneObject o)
+        {
             var a = Section(objectPage, "ボーンに付ける");
             var hands = Add(a, "row");
             AddButton(hands, "右手に持たせる", () => app.PutInHand(o, false), "grow");
@@ -1295,14 +1319,24 @@ namespace PosingStudio
             int TargetIndex()
             {
                 if (!o.Data.IsAttached) return 0;
-                var i = Array.FindIndex(StudioApp.AttachTargets, t => t.Bone.HasValue && t.Bone.Value == o.Data.AttachedBone);
-                return i < 0 ? 0 : i;
+                return Array.FindIndex(StudioApp.AttachTargets, t => t.Bone.HasValue && t.Bone.Value == o.Data.AttachedBone);
             }
-            var place = new DropdownField("付ける場所", targets, TargetIndex());
-            place.RegisterValueChangedCallback(e => app.AttachObject(o, StudioApp.AttachTargets[place.index].Bone));
-            objectRefreshers.Add(() => place.SetValueWithoutNotify(targets[TargetIndex()]));
+            // 吸着で一覧にないボーン（首・上腕など）に付いたときは、そのボーンの名前を出す
+            string TargetLabel()
+            {
+                var i = TargetIndex();
+                return i >= 0 ? targets[i] : BoneInfo.DisplayName(o.Data.AttachedBone);
+            }
+            var place = new DropdownField("付ける場所", targets, 0);
+            place.SetValueWithoutNotify(TargetLabel());
+            place.RegisterValueChangedCallback(e =>
+            {
+                if (place.index >= 0) app.AttachObject(o, StudioApp.AttachTargets[place.index].Bone);
+            });
+            objectRefreshers.Add(() => place.SetValueWithoutNotify(TargetLabel()));
             a.Add(place);
-            Hint(a, "付けると、ポーズを変えたときにボーンと一緒に動きます（今の場所のまま付きます）。「手に持たせる」は手のひらの前に置いて付けます。");
+            Hint(a, "付けると、ポーズを変えたときにボーンと一緒に動きます（今の場所のまま付きます）。「手に持たせる」は手のひらの前に置いて付けます。" +
+                "吸着（V か Ctrl+クリック）で体の面をクリックすると、その面に置いて、そこのボーンに付けます。");
         }
 
         IEnumerable<MenuEntry> AddMenuEntries() => new[]
@@ -1316,6 +1350,7 @@ namespace PosingStudio
             new MenuEntry("箱", null, () => app.AddObject(SceneObjectKind.Box)),
             new MenuEntry("円柱", null, () => app.AddObject(SceneObjectKind.Cylinder)),
             new MenuEntry("球", null, () => app.AddObject(SceneObjectKind.Sphere)),
+            new MenuEntry("FBX モデル…", null, app.AddModelDialog),
             MenuEntry.Separator,
             new MenuEntry("右手に火球", null, () => app.AddFireballInHand(), () => app.Model != null),
             new MenuEntry("炎", null, () => app.AddObject(SceneObjectKind.Fire)),
@@ -1548,6 +1583,7 @@ namespace PosingStudio
             fingersButton.EnableInClassList("btn--on", app.Handles.ShowFingers);
             pinButton.EnableInClassList("btn--on", app.PinFeet);
             pinHandsButton.EnableInClassList("btn--on", app.PinHands);
+            snapButton.EnableInClassList("btn--on", app.SnapMode);
             guideButton.EnableInClassList("btn--on", ShowGuide);
 
             var obj = app.SelectedObject;
@@ -1834,6 +1870,7 @@ namespace PosingStudio
                     new MenuEntry("ライブラリに追加…", "Ctrl+S", FocusPoseSave, HasModel),
                     sep,
                     new MenuEntry("背景画像を開く…", null, app.OpenBackgroundImageDialog),
+                    new MenuEntry("FBX モデルを置く…", null, app.AddModelDialog),
                     sep,
                     new MenuEntry("撮影", "P", () => app.TakeCapture()),
                     new MenuEntry("撮影フォルダを開く", null, app.OpenCaptureFolder),
@@ -1915,6 +1952,7 @@ namespace PosingStudio
                 items.Add(sep);
                 items.Add(new MenuEntry("腰を動かすとき足を固定", null, app.TogglePinFeet, null, () => app.PinFeet));
                 items.Add(new MenuEntry("腰・背骨を動かすとき手を固定", null, app.TogglePinHands, null, () => app.PinHands));
+                items.Add(new MenuEntry("吸着（手足をクリックした面に付ける）", "V", app.ToggleSnapMode, null, () => app.SnapMode));
                 items.Add(sep);
                 items.Add(new MenuEntry("手の形…", null, () => SelectTab(TabHand)));
                 items.Add(new MenuEntry("表情…", null, () => SelectTab(TabExpression)));
@@ -1973,6 +2011,7 @@ namespace PosingStudio
                 "・テンキー 1 / 3 / 7: 正面（-Y 側）/ +X 側（キャラクターの左）/ 上から（Ctrl で反対側）、テンキー . / F: 選択へ寄る、Home: すべてを表示\n" +
                 "・1〜6: カメラのプリセット、右上の X/Y/Z の丸: その方向から見る\n" +
                 "・B: 撮影範囲の枠、P / F12: 撮影、N: インスペクタ、Ctrl+Space: ビューポートを最大化\n" +
+                "・V: 吸着モード（手か足を選んで体や物体の面をクリックすると、手のひら・足の裏が付き、指が面に沿う。Ctrl+クリックでも）\n" +
                 "・Ctrl++ / Ctrl+- / Ctrl+0: UI の大きさ、F1: この操作方法\n" +
                 "・Ctrl+Z / Ctrl+Y: 元に戻す / やり直し、Ctrl+M: 左右反転\n" +
                 "・Ctrl+C / Ctrl+V / Ctrl+Shift+V: ボーンの角度をコピー / 貼り付け / 左右反転して貼り付け\n" +

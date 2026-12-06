@@ -26,6 +26,8 @@ namespace PosingStudio
         Snow,
         Smoke,
         Sparkles,
+        // 読み込んだ 3D モデル（FBX）
+        Model,
     }
 
     public enum ShadowMode
@@ -81,9 +83,14 @@ namespace PosingStudio
         public Vector3 attachOffset;
         public Quaternion attachRotation = Quaternion.identity;
 
+        /// <summary>読み込んだモデルのファイル（kind が Model のとき）</summary>
+        public string modelPath;
+
         public bool IsLight => kind <= SceneObjectKind.SpotLight;
-        public bool IsEffect => kind >= SceneObjectKind.Fire;
-        /// <summary>床・壁・箱などの形</summary>
+        public bool IsEffect => kind >= SceneObjectKind.Fire && kind <= SceneObjectKind.Sparkles;
+        /// <summary>読み込んだ 3D モデル（FBX）</summary>
+        public bool IsModel => kind == SceneObjectKind.Model;
+        /// <summary>床・壁・箱などの形と、読み込んだモデル</summary>
         public bool IsShape => !IsLight && !IsEffect;
         public bool IsAttached => attachBone > 0;
         public HumanBodyBones AttachedBone => (HumanBodyBones)(attachBone - 1);
@@ -115,6 +122,7 @@ namespace PosingStudio
         public bool IsLight => Data.IsLight;
         public bool IsEffect => Data.IsEffect;
         public bool IsShape => Data.IsShape;
+        public bool IsModel => Data.IsModel;
         /// <summary>ビューポートに印（球）を出してクリックで選ぶ物体（ライトとエフェクト）</summary>
         public bool HasMarker => Data.IsLight || Data.IsEffect;
         public Transform Transform => Go.transform;
@@ -130,13 +138,15 @@ namespace PosingStudio
         public static readonly string[] KindNames =
         {
             "ディレクショナルライト", "ポイントライト", "スポットライト", "床", "壁", "箱", "円柱", "球",
-            "炎", "火球", "水しぶき", "泡", "風", "木の葉", "花びら", "雪", "煙", "キラキラ",
+            "炎", "火球", "水しぶき", "泡", "風", "木の葉", "花びら", "雪", "煙", "キラキラ", "モデル",
         };
         public static readonly string[] ShadowNames = { "なし", "くっきり", "やわらか" };
 
         readonly Transform parent;
         readonly List<SceneObject> items = new List<SceneObject>();
         readonly Dictionary<PrimitiveType, Mesh> meshes = new Dictionary<PrimitiveType, Mesh>();
+        /// <summary>読み込んだモデル（同じファイルは 1 回だけ読む。読めなかったものは null）</summary>
+        readonly Dictionary<string, FbxLoader.Result> models = new Dictionary<string, FbxLoader.Result>(StringComparer.OrdinalIgnoreCase);
         Shader litShader;
         int nextId = 1;
 
@@ -263,7 +273,7 @@ namespace PosingStudio
         {
             var d = source.Data.Clone();
             d.id = 0;
-            d.name = NewName(d.kind);
+            d.name = NewName(d.kind, d.modelPath);
             // エフェクトは形を変えて、同じ見た目が 2 つ並ばないようにする
             if (d.IsEffect) d.seed = NewSeed();
             return Create(d);
@@ -285,9 +295,11 @@ namespace PosingStudio
             return o;
         }
 
-        string NewName(SceneObjectKind kind)
+        string NewName(SceneObjectKind kind, string modelPath = null)
         {
-            var baseName = KindNames[(int)kind];
+            var baseName = kind == SceneObjectKind.Model && !string.IsNullOrEmpty(modelPath)
+                ? System.IO.Path.GetFileNameWithoutExtension(modelPath)
+                : KindNames[(int)kind];
             for (var n = 1; ; n++)
             {
                 var name = $"{baseName} {n}";
@@ -372,9 +384,13 @@ namespace PosingStudio
                     o.Material = new Material(litShader);
                     o.Renderer.sharedMaterial = o.Material;
                 }
-                var mesh = MeshFor(d.kind);
-                o.Filter.sharedMesh = mesh;
-                o.Collider.sharedMesh = mesh;
+                var model = d.IsModel ? ModelFor(d.modelPath) : null;
+                var mesh = model != null ? model.Mesh : MeshFor(d.kind);
+                if (o.Filter.sharedMesh != mesh) o.Filter.sharedMesh = mesh;
+                if (o.Collider.sharedMesh != mesh) o.Collider.sharedMesh = mesh;
+                // モデルはファイルのマテリアルのまま（読めなかったときは箱で代わりに出す）
+                if (model != null) o.Renderer.sharedMaterials = model.Materials;
+                else if (o.Renderer.sharedMaterial != o.Material || o.Renderer.sharedMaterials.Length != 1) o.Renderer.sharedMaterial = o.Material;
                 o.Material.SetColor("_BaseColor", d.color);
                 o.Material.SetFloat("_Smoothness", d.smoothness);
                 o.Material.SetFloat("_Metallic", d.metallic);
@@ -459,6 +475,42 @@ namespace PosingStudio
             o.Material = null;
         }
 
+        /// <summary>モデルのファイルを読む（読んだものは覚えておく）。読めなければ例外</summary>
+        public FbxLoader.Result LoadModel(string path)
+        {
+            if (models.TryGetValue(path, out var cached) && cached != null) return cached;
+            var r = FbxLoader.Load(path);
+            models[path] = r;
+            return r;
+        }
+
+        /// <summary>覚えているモデル。まだなら読む。読めなければ null（警告だけ出す）</summary>
+        FbxLoader.Result ModelFor(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            if (models.TryGetValue(path, out var cached)) return cached;
+            try
+            {
+                return LoadModel(path);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[PosingStudio] Model {path}: {e.Message}");
+                models[path] = null;
+                return null;
+            }
+        }
+
+        /// <summary>モデルを置く。はじめはキャラクターの横の床の上（モデルの一番下が床に付くように）</summary>
+        public SceneObject AddModel(string path, Vector3 target)
+        {
+            var model = LoadModel(path);
+            var d = new SceneObjectData { kind = SceneObjectKind.Model, modelPath = path, name = NewName(SceneObjectKind.Model, path) };
+            var b = model.Mesh.bounds;
+            d.position = new Vector3(target.x + 0.5f + b.extents.x - b.center.x, -b.min.y, target.z - b.center.z);
+            return Create(d);
+        }
+
         Mesh MeshFor(SceneObjectKind kind)
         {
             var type = kind == SceneObjectKind.Cylinder ? PrimitiveType.Cylinder : kind == SceneObjectKind.Sphere ? PrimitiveType.Sphere : PrimitiveType.Cube;
@@ -475,6 +527,26 @@ namespace PosingStudio
         {
             if (!Physics.Raycast(ray, out var hit, 1000f, LayerMask)) return null;
             return items.Find(o => o.Collider == hit.collider);
+        }
+
+        /// <summary>画面のクリック位置にある物体と、当たった面（吸着用）</summary>
+        public SceneObject Raycast(Ray ray, out RaycastHit hit) => Raycast(ray, null, out hit);
+
+        /// <summary>ignore を除いた、一番手前の物体と当たった面</summary>
+        public SceneObject Raycast(Ray ray, SceneObject ignore, out RaycastHit hit)
+        {
+            hit = default;
+            SceneObject best = null;
+            foreach (var h in Physics.RaycastAll(ray, 1000f, LayerMask))
+            {
+                if (best != null && h.distance >= hit.distance) continue;
+                var c = h.collider;
+                var o = items.Find(x => x.Collider == c);
+                if (o == null || o == ignore) continue;
+                best = o;
+                hit = h;
+            }
+            return best;
         }
 
         // ================================================================ 取り消し履歴

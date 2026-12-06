@@ -121,6 +121,8 @@ namespace PosingStudio
             Zoom,
             /// <summary>ライトタブの、メイン・補助ライトの玉をドラッグして向きを変える</summary>
             LightGuide,
+            /// <summary>吸着した直後。ボタンを離すまで何もしない</summary>
+            Snapped,
         }
 
         Drag drag;
@@ -611,6 +613,7 @@ namespace PosingStudio
             else if (kb.rKey.wasPressedThisFrame) BeginModal(ModalOp.Rotate);
             else if (kb.sKey.wasPressedThisFrame) BeginModal(ModalOp.Scale);
             else if (kb.tabKey.wasPressedThisFrame) ToggleMode();
+            else if (kb.vKey.wasPressedThisFrame) ToggleSnapMode();
             else if (kb.xKey.wasPressedThisFrame) DeleteSelected(true);
             else if (kb.deleteKey.wasPressedThisFrame) DeleteSelected(false);
             else if (kb.fKey.wasPressedThisFrame || kb.numpadPeriodKey.wasPressedThisFrame) FocusSelection();
@@ -702,6 +705,8 @@ namespace PosingStudio
             SelectionChanged?.Invoke();
         }
 
+        bool snapArmed;
+
         void HandleMouse()
         {
             var mouse = Mouse.current;
@@ -724,6 +729,8 @@ namespace PosingStudio
             }
 
             var overUI = UI.IsModalOpen || UI.IsPointerOverUI(pos) || !Camera.pixelRect.Contains(pos);
+            // 吸着: 手足かライト以外の物体を選んでいて、吸着モードか Ctrl を押しているとき。関節の球より面のクリックを優先する
+            snapArmed = (SnapMode || ctrl) && CanSnap;
 
             // ホバー表示（ギズモ → 関節 → ライトの印 → 物体の順）
             if (drag == Drag.None)
@@ -736,7 +743,7 @@ namespace PosingStudio
                 {
                     hoveredGuide = PickGuide(pos);
                     if (hoveredGuide >= 0) { }
-                    else if (Handles.TryPick(pos, out var hb)) Handles.Hovered = hb;
+                    else if (!snapArmed && Handles.TryPick(pos, out var hb)) Handles.Hovered = hb;
                     else hoveredObject = Markers.Pick(pos) ?? Objects.Raycast(Camera.ScreenPointToRay(pos));
                 }
                 Markers.HoveredId = hoveredObject?.Id ?? 0;
@@ -750,6 +757,7 @@ namespace PosingStudio
                     dragStartMouse = pos;
                     pressedObject = null;
                     if (alt) drag = Drag.Orbit;
+                    else if (snapArmed && Gizmo.Hovered == GizmoHandle.None && SnapSelectedAt(pos)) drag = Drag.Snapped;
                     else if (Gizmo.Hovered != GizmoHandle.None) BeginGizmoDrag(Gizmo.Hovered, pos);
                     else if (hoveredGuide >= 0)
                     {
@@ -822,6 +830,9 @@ namespace PosingStudio
                     if (mouse.middleButton.isPressed) CameraRig.Zoom(delta.y * 0.02f);
                     else drag = Drag.None;
                     break;
+                case Drag.Snapped:
+                    if (!mouse.leftButton.isPressed) drag = Drag.None;
+                    break;
                 case Drag.ClickEmpty:
                     if (!mouse.leftButton.isPressed)
                     {
@@ -852,6 +863,7 @@ namespace PosingStudio
             else if (drag == Drag.Gizmo || drag == Drag.PressBone || drag == Drag.LightGuide) kind = CursorKind.Hand;
             else if (drag == Drag.Orbit || drag == Drag.Pan || drag == Drag.Zoom) kind = CursorKind.SizeAll;
             else if (overUI) kind = UI.CursorAt(pos);
+            else if (snapArmed && Gizmo.Hovered == GizmoHandle.None) kind = CursorKind.Hand;
             else kind = Gizmo.Hovered != GizmoHandle.None || Handles.Hovered.HasValue || hoveredObject != null || hoveredGuide >= 0 ? CursorKind.Hand : CursorKind.Default;
             if (overUI && drag == Drag.None && mouse.leftButton.wasPressedThisFrame) uiPressCursor = kind;
             CursorControl.Set(kind);
@@ -1622,9 +1634,15 @@ namespace PosingStudio
                     case ".jpeg":
                         LoadBackgroundImage(f);
                         return;
+                    case ".fbx":
+                        // FBX はまとめて落とせば全部置く
+                        RememberDirectory("fbx", f);
+                        foreach (var m in files)
+                            if (Path.GetExtension(m).Equals(".fbx", StringComparison.OrdinalIgnoreCase)) AddModelFile(m);
+                        return;
                 }
             }
-            SetStatus("対応していないファイルです（.vrm / .json / .vpscene / .vpworkspace / .png / .jpg）");
+            SetStatus("対応していないファイルです（.vrm / .fbx / .json / .vpscene / .vpworkspace / .png / .jpg）");
         }
 
         // ================================================================ 最近開いたファイル

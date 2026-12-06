@@ -39,6 +39,8 @@ namespace PosingStudio
         public const string Effect = "";
         /// <summary>部位選択（タッチの指）</summary>
         public const string Parts = "\uE7C9";
+        /// <summary>吸着（リンク）</summary>
+        public const string Snap = "\uE71B";
 
         static FontDefinition? font;
 
