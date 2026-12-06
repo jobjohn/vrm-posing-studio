@@ -12,11 +12,11 @@ namespace PosingStudio
     /// <summary>画面の UI。UI Toolkit の要素をすべてコードで組み立てる</summary>
     public sealed class StudioUI : MonoBehaviour
     {
-        static readonly string[] TabNames = { "モデル", "ポーズ", "手", "表情", "ライト", "背景", "撮影", "ライブラリ" };
-        static readonly string[] TabIcons = { Icons.Person, Icons.Walk, Icons.Hand, Icons.Smile, Icons.Bulb, Icons.Picture, Icons.Camera, Icons.Library };
-        public const int TabModel = 0, TabPose = 1, TabHand = 2, TabExpression = 3, TabLight = 4, TabBackground = 5, TabCapture = 6, TabLibrary = 7;
+        static readonly string[] TabNames = { "モデル", "ポーズ", "部位選択", "手", "表情", "ライト", "背景", "撮影", "ライブラリ" };
+        static readonly string[] TabIcons = { Icons.Person, Icons.Walk, Icons.Parts, Icons.Hand, Icons.Smile, Icons.Bulb, Icons.Picture, Icons.Camera, Icons.Library };
+        public const int TabModel = 0, TabPose = 1, TabParts = 2, TabHand = 3, TabExpression = 4, TabLight = 5, TabBackground = 6, TabCapture = 7, TabLibrary = 8;
         /// <summary>追加した物体の設定（タブには出さず、物体を選んだときに開く）</summary>
-        public const int TabObject = 8;
+        public const int TabObject = 9;
         public int TabCount => TabNames.Length;
 
         /// <summary>カメラのボタン（表示名, FrameCamera の名前）。先頭 6 つは数字キー 1〜6 と同じ順</summary>
@@ -195,7 +195,7 @@ namespace PosingStudio
             app.Status += s => statusText.text = s;
 
             // モデルがないうちは、開くボタンのあるモデルのページから
-            SelectTab(app.Model != null ? TabPose : TabModel);
+            SelectTab(app.Model != null ? TabParts : TabModel);
             OnModelChanged();
         }
 
@@ -328,6 +328,7 @@ namespace PosingStudio
 
             pages.Add(BuildModelPage());
             pages.Add(BuildPosePage());
+            pages.Add(BuildPartsPage());
             pages.Add(BuildHandPage());
             pages.Add(BuildExpressionPage());
             pages.Add(BuildLightPage());
@@ -342,6 +343,7 @@ namespace PosingStudio
                 panelScroll.Add(p);
             }
             GateByModel(pages[TabPose]);
+            GateByModel(pages[TabParts]);
             GateByModel(pages[TabHand]);
             GateByModel(pages[TabExpression]);
             GateByModel(pages[TabLibrary], librarySave);
@@ -558,7 +560,27 @@ namespace PosingStudio
             RefreshPose();
         }
 
+        /// <summary>ポーズのプリセットを分類ごとに並べる。押すとモデルに当てる（Ctrl+Z で戻せる）</summary>
         VisualElement BuildPosePage()
+        {
+            var page = new VisualElement();
+            foreach (var category in PoseLibrary.Categories)
+            {
+                var section = Section(page, category);
+                var grid = Add(section, "wrap");
+                foreach (var preset in PoseLibrary.Presets)
+                {
+                    if (preset.Category != category) continue;
+                    var p = preset;
+                    var b = AddButton(grid, p.Name, () => app.ApplyPreset(p), "preset");
+                    b.name = "pose-preset:" + p.Name;
+                }
+            }
+            Hint(page, "押すとポーズを当てます（Ctrl+Z で戻せます）。細かい調整は「部位選択」タブ、手の形は「手」タブで。自分のポーズは「ライブラリ」に保存できます。");
+            return page;
+        }
+
+        VisualElement BuildPartsPage()
         {
             var page = new VisualElement();
 
@@ -574,7 +596,7 @@ namespace PosingStudio
             var br = Add(boneSection, "row");
             AddButton(br, "このボーンをリセット (R)", app.ResetSelectedBone, "grow");
             AddButton(br, "寄る (F)", app.FocusSelection);
-            Hint(page, "プリセットはメニューの「ポーズ」、左右反転・左右コピーなどは「編集」にあります。左右は、キャラクターから見た左右です。");
+            Hint(page, "ポーズのプリセットは「ポーズ」タブ、左右反転・左右コピーなどは「編集」にあります。左右は、キャラクターから見た左右です。");
             return page;
         }
 
@@ -1487,7 +1509,7 @@ namespace PosingStudio
                 foreach (var t in targets) t.SetEnabled(m != null);
             }
             // 最初のモデルを読み込んだら、ポーズのページへ
-            if (m != null && !hadModel && currentTab == TabModel) SelectTab(TabPose);
+            if (m != null && !hadModel && currentTab == TabModel) SelectTab(TabParts);
             hadModel = m != null;
 
             RebuildExpressions();
@@ -1885,9 +1907,11 @@ namespace PosingStudio
                 var items = new List<MenuEntry>();
                 foreach (var preset in PoseLibrary.Presets)
                 {
+                    if (!preset.InMenu) continue;
                     var p = preset;
                     items.Add(new MenuEntry(p.Name, null, () => app.ApplyPreset(p), HasModel));
                 }
+                items.Add(new MenuEntry($"ほかのポーズ（全 {PoseLibrary.Presets.Length} 種）…", null, () => SelectTab(TabPose)));
                 items.Add(sep);
                 items.Add(new MenuEntry("腰を動かすとき足を固定", null, app.TogglePinFeet, null, () => app.PinFeet));
                 items.Add(new MenuEntry("腰・背骨を動かすとき手を固定", null, app.TogglePinHands, null, () => app.PinHands));

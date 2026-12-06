@@ -13,6 +13,12 @@ namespace PosingStudio
     public sealed class PresetPose
     {
         public string Name;
+        /// <summary>ポーズタブでの分類</summary>
+        public string Category;
+        /// <summary>メニューバーの「ポーズ」にも出す（よく使うもの）</summary>
+        public bool InMenu;
+        /// <summary>当てた後、一番低い関節を床に着ける（床に座る・ひざをつくポーズ）</summary>
+        public bool Ground;
         public PoseData Body;
         public HandParams Left;
         public HandParams Right;
@@ -75,12 +81,19 @@ namespace PosingStudio
             ("まっすぐ", HandFlat),
         };
 
+        /// <summary>ポーズタブに並べる分類の順番</summary>
+        public static readonly string[] Categories = { "基本", "立つ", "ジェスチャー", "動き", "座る・しゃがむ" };
+
+        static string category = "基本";
+        static bool inMenu;
+
         public static readonly PresetPose[] Presets = BuildPresets();
 
         static PresetPose[] BuildPresets()
         {
             var list = new List<PresetPose>();
 
+            category = "基本"; inMenu = true;
             list.Add(Make("T ポーズ", HandFlat, HandFlat, p => { }));
 
             list.Add(Make("A ポーズ", HandRelaxed, HandRelaxed, p =>
@@ -88,6 +101,7 @@ namespace PosingStudio
                 Sym(p, HumanBodyBones.LeftUpperArm, 0, 0, -55);
             }));
 
+            category = "立つ";
             list.Add(Make("自然に立つ", HandRelaxed, HandRelaxed, p =>
             {
                 Sym(p, HumanBodyBones.LeftShoulder, 0, 0, -4);
@@ -135,6 +149,7 @@ namespace PosingStudio
                 Last(list).Targets.Add(hipHand.Mirrored());
             }
 
+            category = "ジェスチャー";
             list.Add(Make("ピース", HandRelaxed, HandPeace, p =>
             {
                 p.SetEuler(HumanBodyBones.LeftUpperArm, 0, -6, -70);
@@ -190,6 +205,7 @@ namespace PosingStudio
                 Rotation = Quaternion.Euler(0, 0, 180),
             });
 
+            category = "立つ";
             list.Add(Make("腕組み", HandGrip, HandGrip, p =>
             {
                 Sym(p, HumanBodyBones.LeftUpperArm, 0, -28, -66);
@@ -199,6 +215,7 @@ namespace PosingStudio
                 p.SetEuler(HumanBodyBones.Head, -2, 0, 0);
             }));
 
+            category = "ジェスチャー";
             list.Add(Make("ばんざい", HandOpen, HandOpen, p =>
             {
                 Sym(p, HumanBodyBones.LeftUpperArm, 0, -10, 75);
@@ -207,6 +224,7 @@ namespace PosingStudio
                 p.SetEuler(HumanBodyBones.Spine, -4, 0, 0);
             }));
 
+            category = "動き";
             list.Add(Make("歩く", HandRelaxed, HandRelaxed, p =>
             {
                 p.SetEuler(HumanBodyBones.LeftUpperLeg, -25, 0, 0);
@@ -225,6 +243,7 @@ namespace PosingStudio
                 p.hipsOffset = new Vector3(0, -0.03f, 0);
             }));
 
+            category = "座る・しゃがむ";
             list.Add(Make("いすに座る", HandRelaxed, HandRelaxed, p =>
             {
                 Sym(p, HumanBodyBones.LeftUpperLeg, -88, 0, 4);
@@ -249,6 +268,322 @@ namespace PosingStudio
                 Sym(p, HumanBodyBones.LeftLowerArm, 0, -60, 0);
                 p.hipsOffset = new Vector3(0, -0.62f, -0.05f);
             }));
+            Last(list).Ground = true;
+
+
+            // ---------------------------------------------------------------- 追加のポーズ（メニューバーには出さず、ポーズタブに並べる）
+            inMenu = false;
+
+            category = "立つ";
+            list.Add(Make("気をつけ", HandFlat, HandFlat, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, 0, -84);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -4, 0);
+                p.SetEuler(HumanBodyBones.Spine, -2, 0, 0);
+            }));
+
+            list.Add(Make("後ろで手を組む", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, 25, -70);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -70, 0);
+                p.SetEuler(HumanBodyBones.Spine, -3, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, -3, 0, 4);
+            }));
+            BothHands(Last(list), HumanBodyBones.Hips, new Vector3(0.04f, -0.02f, -0.17f), null);
+
+            list.Add(Make("前で手を組む", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -15, -72);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -60, 0);
+                p.SetEuler(HumanBodyBones.Head, 6, 0, 6);
+                Sym(p, HumanBodyBones.LeftUpperLeg, 0, 0, -2);
+            }));
+            BothHands(Last(list), HumanBodyBones.Hips, new Vector3(0.03f, -0.08f, 0.16f), null);
+
+            list.Add(Make("片手を腰に", HandRelaxed, HandGrip, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, 28, -52);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -105, 0);
+                p.SetEuler(HumanBodyBones.Hips, 0, 0, 3);
+                p.SetEuler(HumanBodyBones.Head, 0, 0, -4);
+                p.hipsOffset = new Vector3(-0.02f, 0f, 0f);
+            }));
+            Last(list).Targets.Add(new IkTarget
+            {
+                Effector = HumanBodyBones.RightHand,
+                Anchor = HumanBodyBones.Hips,
+                Offset = new Vector3(0.16f, 0.06f, 0f),
+                Rotation = Quaternion.Euler(30, 0, 0) * Quaternion.Euler(0, 0, -90) * Quaternion.Euler(0, -90, 0),
+            });
+
+            list.Add(Make("胸に手", HandRelaxed, HandFlat, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -40, -60);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -120, 0);
+                p.SetEuler(HumanBodyBones.Head, 6, 0, 0);
+            }));
+            Last(list).Targets.Add(new IkTarget { Effector = HumanBodyBones.RightHand, Anchor = HumanBodyBones.Chest, Offset = new Vector3(-0.03f, 0.02f, 0.13f) });
+
+            list.Add(Make("振り向く", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -6, -72);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                p.SetEuler(HumanBodyBones.Spine, 0, 15, 0);
+                p.SetEuler(HumanBodyBones.Chest, 0, 18, 0);
+                p.SetEuler(HumanBodyBones.Neck, 0, 18, 0);
+                p.SetEuler(HumanBodyBones.Head, 0, 25, 0);
+            }));
+
+            list.Add(Make("首をかしげる", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                p.SetEuler(HumanBodyBones.Neck, 0, 0, 6);
+                p.SetEuler(HumanBodyBones.Head, 2, 0, 14);
+            }));
+
+            category = "ジェスチャー";
+            list.Add(Make("両手ピース", HandPeace, HandPeace, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -45, -55);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -130, 0);
+                Sym(p, HumanBodyBones.LeftHand, 0, 0, 15);
+            }));
+            {
+                var peace = new IkTarget
+                {
+                    Effector = HumanBodyBones.RightHand,
+                    Anchor = HumanBodyBones.Head,
+                    Offset = new Vector3(0.15f, 0f, 0.12f),
+                    Rotation = Quaternion.Euler(0, 0, 15) * Quaternion.Euler(0, -90, 90),
+                };
+                Last(list).Targets.Add(peace);
+                Last(list).Targets.Add(peace.Mirrored());
+            }
+
+            list.Add(Make("指差し", HandRelaxed, HandPoint, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -80, 5);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -5, 0);
+                p.SetEuler(HumanBodyBones.Chest, 0, -6, 0);
+            }));
+
+            list.Add(Make("敬礼", HandRelaxed, HandFlat, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, 0, -84);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -4, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -30, 10);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -140, 0);
+            }));
+            Last(list).Targets.Add(new IkTarget { Effector = HumanBodyBones.RightHand, Anchor = HumanBodyBones.Head, Offset = new Vector3(0.09f, 0.07f, 0.08f) });
+
+            list.Add(Make("ガッツポーズ", HandRelaxed, HandFist, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -10, 65);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -35, 0);
+                p.SetEuler(HumanBodyBones.Head, -6, 0, 0);
+                p.SetEuler(HumanBodyBones.Spine, -3, 0, 0);
+            }));
+
+            list.Add(Make("手を挙げる", HandRelaxed, HandOpen, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -5, 82);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -5, 0);
+            }));
+
+            list.Add(Make("両手を広げる", HandOpen, HandOpen, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -20, 12);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -10, 0);
+                p.SetEuler(HumanBodyBones.Spine, -4, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, -6, 0, 0);
+            }));
+
+            list.Add(Make("お辞儀", HandFlat, HandFlat, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -20, -78);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -10, 0);
+                p.SetEuler(HumanBodyBones.Spine, 22, 0, 0);
+                p.SetEuler(HumanBodyBones.Chest, 12, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, 5, 0, 0);
+            }));
+
+            list.Add(Make("祈る", HandFlat, HandFlat, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -35, -65);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -115, 0);
+                p.SetEuler(HumanBodyBones.Head, 12, 0, 0);
+            }));
+            BothHands(Last(list), HumanBodyBones.Chest, new Vector3(0.015f, -0.02f, 0.2f), null);
+
+            list.Add(Make("頭をかく", HandRelaxed, HandRelaxed, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -6, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -10, 30);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -140, 0);
+                p.SetEuler(HumanBodyBones.Head, 4, 0, -6);
+            }));
+            Last(list).Targets.Add(new IkTarget { Effector = HumanBodyBones.RightHand, Anchor = HumanBodyBones.Head, Offset = new Vector3(0.08f, 0.07f, -0.05f) });
+
+            list.Add(Make("驚く", HandOpen, HandOpen, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -30, -35);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -80, 0);
+                p.SetEuler(HumanBodyBones.Spine, -6, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, -6, 0, 0);
+            }));
+
+            category = "動き";
+            list.Add(Make("走る", HandGrip, HandGrip, p =>
+            {
+                p.SetEuler(HumanBodyBones.LeftUpperLeg, -50, 0, 0);
+                p.SetEuler(HumanBodyBones.LeftLowerLeg, 60, 0, 0);
+                p.SetEuler(HumanBodyBones.LeftFoot, 10, 0, 0);
+                p.SetEuler(HumanBodyBones.RightUpperLeg, 25, 0, 0);
+                p.SetEuler(HumanBodyBones.RightLowerLeg, 85, 0, 0);
+                p.SetEuler(HumanBodyBones.RightFoot, 20, 0, 0);
+                L(p, HumanBodyBones.LeftUpperArm, 0, 35, -70);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -80, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -45, -70);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -95, 0);
+                p.SetEuler(HumanBodyBones.Spine, 10, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, -6, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.05f, 0);
+            }));
+
+            list.Add(Make("ジャンプ", HandOpen, HandOpen, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperLeg, -30, 0, 4);
+                Sym(p, HumanBodyBones.LeftLowerLeg, 75, 0, 0);
+                Sym(p, HumanBodyBones.LeftFoot, 30, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -10, 60);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -15, 0);
+                p.SetEuler(HumanBodyBones.Head, -8, 0, 0);
+                p.hipsOffset = new Vector3(0, 0.25f, 0);
+            }));
+
+            list.Add(Make("キック", HandFist, HandFist, p =>
+            {
+                p.SetEuler(HumanBodyBones.RightUpperLeg, -80, 0, 0);
+                p.SetEuler(HumanBodyBones.RightLowerLeg, 10, 0, 0);
+                p.SetEuler(HumanBodyBones.RightFoot, 20, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -30, -30);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -90, 0);
+                p.SetEuler(HumanBodyBones.Spine, -10, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.02f, 0);
+            }));
+
+            list.Add(Make("パンチ", HandFist, HandFist, p =>
+            {
+                L(p, HumanBodyBones.LeftUpperArm, 0, -40, -60);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -130, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -85, 5);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -5, 0);
+                p.SetEuler(HumanBodyBones.Spine, 0, -10, 0);
+                p.SetEuler(HumanBodyBones.Chest, 0, -10, 0);
+                p.SetEuler(HumanBodyBones.Head, 0, 15, 0);
+                p.SetEuler(HumanBodyBones.LeftUpperLeg, -15, 0, 0);
+                p.SetEuler(HumanBodyBones.LeftLowerLeg, 20, 0, 0);
+                p.SetEuler(HumanBodyBones.RightUpperLeg, 15, 0, 0);
+                p.SetEuler(HumanBodyBones.RightLowerLeg, 10, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.04f, 0);
+            }));
+
+            list.Add(Make("構え", HandFist, HandFist, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -40, -60);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -135, 0);
+                p.SetEuler(HumanBodyBones.LeftUpperLeg, -15, 0, 4);
+                p.SetEuler(HumanBodyBones.LeftLowerLeg, 25, 0, 0);
+                p.SetEuler(HumanBodyBones.RightUpperLeg, 12, 0, -4);
+                p.SetEuler(HumanBodyBones.RightLowerLeg, 20, 0, 0);
+                p.SetEuler(HumanBodyBones.Spine, 8, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, -5, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.06f, 0);
+            }));
+
+            list.Add(Make("片足立ち", HandOpen, HandOpen, p =>
+            {
+                p.SetEuler(HumanBodyBones.RightUpperLeg, -45, 0, 0);
+                p.SetEuler(HumanBodyBones.RightLowerLeg, 90, 0, 0);
+                p.SetEuler(HumanBodyBones.RightFoot, 20, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, 0, -30);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -10, 0);
+            }));
+
+            category = "座る・しゃがむ";
+            list.Add(Make("正座", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperLeg, -90, 0, 3);
+                Sym(p, HumanBodyBones.LeftLowerLeg, 155, 0, 0);
+                Sym(p, HumanBodyBones.LeftFoot, 50, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -20, -75);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -50, 0);
+                p.hipsOffset = new Vector3(0, -0.6f, 0);
+            }));
+            Last(list).Ground = true;
+
+            list.Add(Make("あぐら", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperLeg, -85, 70, 55);
+                Sym(p, HumanBodyBones.LeftLowerLeg, 135, 0, 0);
+                Sym(p, HumanBodyBones.LeftFoot, 0, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -20, -75);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -40, 0);
+                p.SetEuler(HumanBodyBones.Spine, 6, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.74f, 0);
+            }));
+            Last(list).Ground = true;
+
+            list.Add(Make("体育座り", HandGrip, HandGrip, p =>
+            {
+                Sym(p, HumanBodyBones.LeftUpperLeg, -120, 0, 5);
+                Sym(p, HumanBodyBones.LeftLowerLeg, 130, 0, 0);
+                Sym(p, HumanBodyBones.LeftFoot, -10, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -70, -50);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -40, 0);
+                p.SetEuler(HumanBodyBones.Spine, 20, 0, 0);
+                p.SetEuler(HumanBodyBones.Head, 5, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.72f, 0);
+            }));
+            Last(list).Ground = true;
+
+            list.Add(Make("ひざ立ち", HandRelaxed, HandRelaxed, p =>
+            {
+                Sym(p, HumanBodyBones.LeftLowerLeg, 90, 0, 0);
+                Sym(p, HumanBodyBones.LeftFoot, 40, 0, 0);
+                Sym(p, HumanBodyBones.LeftUpperArm, 0, -6, -72);
+                Sym(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                p.hipsOffset = new Vector3(0, -0.38f, 0);
+            }));
+            Last(list).Ground = true;
+
+            list.Add(Make("片ひざ立ち", HandRelaxed, HandRelaxed, p =>
+            {
+                p.SetEuler(HumanBodyBones.LeftUpperLeg, -90, 0, 0);
+                p.SetEuler(HumanBodyBones.LeftLowerLeg, 90, 0, 0);
+                p.SetEuler(HumanBodyBones.RightUpperLeg, 5, 0, 0);
+                p.SetEuler(HumanBodyBones.RightLowerLeg, 90, 0, 0);
+                p.SetEuler(HumanBodyBones.RightFoot, 40, 0, 0);
+                L(p, HumanBodyBones.LeftUpperArm, 0, -40, -60);
+                L(p, HumanBodyBones.LeftLowerArm, 0, -40, 0);
+                R(p, HumanBodyBones.LeftUpperArm, 0, -6, -72);
+                R(p, HumanBodyBones.LeftLowerArm, 0, -14, 0);
+                p.SetEuler(HumanBodyBones.Spine, 6, 0, 0);
+                p.hipsOffset = new Vector3(0, -0.38f, 0);
+            }));
+            Last(list).Ground = true;
 
             return list.ToArray();
         }
@@ -269,7 +604,7 @@ namespace PosingStudio
                 p.bones[i] = new PoseData.BoneRotation { bone = b.bone, rotation = BoneInfo.MirrorRotation(b.rotation) };
             }
             p.hipsOffset.x = -p.hipsOffset.x;
-            return new PresetPose { Name = name, Body = p, Left = left, Right = right };
+            return new PresetPose { Name = name, Category = category, InMenu = inMenu, Body = p, Left = left, Right = right };
         }
 
         /// <summary>左側の角度を指定して、右側に鏡写しで同じ角度を入れる</summary>
@@ -278,6 +613,20 @@ namespace PosingStudio
             var q = Quaternion.Euler(x, y, z);
             p.Set(left, q);
             p.Set(BoneInfo.Mirror(left), BoneInfo.MirrorRotation(q));
+        }
+
+        /// <summary>左側のボーンに、左側の書き方で角度を入れる</summary>
+        static void L(PoseData p, HumanBodyBones left, float x, float y, float z) => p.Set(left, Quaternion.Euler(x, y, z));
+
+        /// <summary>左側の書き方の角度を、右側のボーンに鏡写しで入れる（片腕だけ動かすポーズ用）</summary>
+        static void R(PoseData p, HumanBodyBones left, float x, float y, float z) => p.Set(BoneInfo.Mirror(left), BoneInfo.MirrorRotation(Quaternion.Euler(x, y, z)));
+
+        /// <summary>両手を anchor からのずれ（右手の値。左手は鏡写し）に置く</summary>
+        static void BothHands(PresetPose preset, HumanBodyBones anchor, Vector3 rightOffset, Quaternion? rightRotation)
+        {
+            var t = new IkTarget { Effector = HumanBodyBones.RightHand, Anchor = anchor, Offset = rightOffset, Rotation = rightRotation };
+            preset.Targets.Add(t);
+            preset.Targets.Add(t.Mirrored());
         }
 
         // ---------------------------------------------------------------- ユーザーのポーズ
