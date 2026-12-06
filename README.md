@@ -2,6 +2,14 @@
 
 VRM（0.x / 1.0。VRoid Studio で作ったモデルなど）を読み込んで、ポーズ・手・表情・ライト・背景を整え、高画質な静止画を撮るための Windows 用アプリです。
 
+![ポーズの編集（IK）](docs/images/posing.png)
+
+| ライトの設定 | 撮影した画像 |
+| --- | --- |
+| ![ライトとステージの物体](docs/images/lighting.png) | ![撮影した画像](docs/images/capture.png) |
+
+<sub>スクリーンショットのモデル: elyza（作: jobjohn）。このモデルの再配布・改変・アバターとしての利用はできません。</sub>
+
 ## ダウンロード
 
 1. [Releases](https://github.com/jobjohn/vrm-posing-studio/releases/latest) を開き、`VRMPosingStudio-<バージョン>-win64.zip` をダウンロードする
