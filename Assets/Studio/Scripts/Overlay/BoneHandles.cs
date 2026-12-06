@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PosingStudio
 {
-    /// <summary>関節の位置に球を出し、クリックでボーンを選べるようにする。骨は線で結ぶ</summary>
+    /// <summary>関節の位置に球（動かせる関節＝制御点は ◯）を出し、クリックでボーンを選べるようにする。骨は線で結ぶ</summary>
     public sealed class BoneHandles : MonoBehaviour
     {
         static readonly Color Normal = new Color(0.9f, 0.92f, 1f, 0.75f);
@@ -54,7 +54,7 @@ namespace PosingStudio
             {
                 if (b == HumanBodyBones.LeftEye || b == HumanBodyBones.RightEye || b == HumanBodyBones.Jaw) continue;
                 var material = OverlayUtil.CreateMaterial(Normal, true, false);
-                var go = OverlayUtil.CreateMeshObject(BoneInfo.DisplayName(b), transform, BoneInfo.IsMovable(b) ? OverlayUtil.Cube : OverlayUtil.Sphere, material);
+                var go = OverlayUtil.CreateMeshObject(BoneInfo.DisplayName(b), transform, BoneInfo.IsMovable(b) ? OverlayUtil.Ring : OverlayUtil.Sphere, material);
                 handles[b] = (go.transform, material);
                 if (model.TryGetParent(b, out var parent)) links.Add((b, parent));
             }
@@ -105,9 +105,10 @@ namespace PosingStudio
                 var bone = model.GetBone(kv.Key);
                 var finger = BoneInfo.IsFinger(kv.Key);
                 var movable = BoneInfo.IsMovable(kv.Key);
-                var pixels = finger ? 7f : movable ? 13f : 11f;
+                // 動かせる関節（制御点）は、カメラに向けた ◯ で出す
+                var pixels = finger ? 7f : movable ? 18f : 11f;
                 var size = OverlayUtil.WorldPerPixel(cam, bone.position) * pixels;
-                handle.SetPositionAndRotation(bone.position, movable ? bone.rotation : Quaternion.identity);
+                handle.SetPositionAndRotation(bone.position, movable ? cam.transform.rotation : Quaternion.identity);
                 handle.localScale = Vector3.one * size;
 
                 Color c;

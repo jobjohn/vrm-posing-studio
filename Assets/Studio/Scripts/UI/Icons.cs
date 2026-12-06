@@ -37,8 +37,12 @@ namespace PosingStudio
         public const string Add = "";
         /// <summary>エフェクト（稲妻。Segoe MDL2 / Fluent Icons の LightningBolt）</summary>
         public const string Effect = "";
+        /// <summary>パース表示（Segoe MDL2 / Fluent Icons の 3D の立方体）</summary>
+        public const string Perspective = "\uF158";
         /// <summary>部位選択（タッチの指）</summary>
         public const string Parts = "\uE7C9";
+        /// <summary>吸着（リンク）</summary>
+        public const string Snap = "\uE71B";
 
         static FontDefinition? font;
 

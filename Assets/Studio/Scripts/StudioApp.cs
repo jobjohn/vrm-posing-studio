@@ -82,6 +82,7 @@ namespace PosingStudio
         /// <summary>追加したライト・ステージの物体</summary>
         public SceneObjects Objects { get; private set; }
         public SceneObjectMarkers Markers { get; private set; }
+        public SnapDots SnapDots { get; private set; }
         /// <summary>ライトタブを開いている間の、メイン・補助ライトの向きの目印</summary>
         public StageLightGuides LightGuides { get; private set; }
         /// <summary>選んでいる物体（ボーンの選択とはどちらか一方）</summary>
@@ -121,6 +122,8 @@ namespace PosingStudio
             Zoom,
             /// <summary>ライトタブの、メイン・補助ライトの玉をドラッグして向きを変える</summary>
             LightGuide,
+            /// <summary>吸着した直後。ボタンを離すまで何もしない</summary>
+            Snapped,
         }
 
         Drag drag;
@@ -176,6 +179,8 @@ namespace PosingStudio
             Grid.Initialize(() => Stage.FloorHeight);
             Markers = overlay.AddComponent<SceneObjectMarkers>();
             Markers.Initialize(Camera, Objects);
+            SnapDots = overlay.AddComponent<SnapDots>();
+            SnapDots.Initialize();
             LightGuides = overlay.AddComponent<StageLightGuides>();
             LightGuides.Initialize(Camera, Stage,
                 () => Model != null ? Model.GetBounds().center : new Vector3(0f, 0.9f, 0f),
@@ -561,6 +566,11 @@ namespace PosingStudio
                 return;
             }
             if (UI.IsTyping) return;
+            if (SnapPicking && kb.escapeKey.wasPressedThisFrame)
+            {
+                ToggleSnapMode();
+                return;
+            }
             var ctrl = kb.ctrlKey.isPressed;
             var shift = kb.shiftKey.isPressed;
             var alt = kb.altKey.isPressed;
@@ -611,6 +621,7 @@ namespace PosingStudio
             else if (kb.rKey.wasPressedThisFrame) BeginModal(ModalOp.Rotate);
             else if (kb.sKey.wasPressedThisFrame) BeginModal(ModalOp.Scale);
             else if (kb.tabKey.wasPressedThisFrame) ToggleMode();
+            else if (kb.vKey.wasPressedThisFrame) ToggleSnapMode();
             else if (kb.xKey.wasPressedThisFrame) DeleteSelected(true);
             else if (kb.deleteKey.wasPressedThisFrame) DeleteSelected(false);
             else if (kb.fKey.wasPressedThisFrame || kb.numpadPeriodKey.wasPressedThisFrame) FocusSelection();
@@ -649,6 +660,7 @@ namespace PosingStudio
             Handles.ShowFingers = PlayerPrefs.GetInt("view.fingers", 1) == 1;
             PinFeet = PlayerPrefs.GetInt("view.pinFeet", 1) == 1;
             PinHands = PlayerPrefs.GetInt("view.pinHands", 0) == 1;
+            SetSnapAlignHand(PlayerPrefs.GetInt("view.snapAlignHand", 1) == 1);
             UI.ShowGuide = PlayerPrefs.GetInt("view.guide", 1) == 1;
             Grid.Visible = PlayerPrefs.GetInt("view.grid", 1) == 1;
             UI.SetOutlinerVisible(PlayerPrefs.GetInt("view.outliner", 1) == 1);
@@ -666,6 +678,7 @@ namespace PosingStudio
             PlayerPrefs.SetInt("view.fingers", Handles.ShowFingers ? 1 : 0);
             PlayerPrefs.SetInt("view.pinFeet", PinFeet ? 1 : 0);
             PlayerPrefs.SetInt("view.pinHands", PinHands ? 1 : 0);
+            PlayerPrefs.SetInt("view.snapAlignHand", SnapAlignHand ? 1 : 0);
             PlayerPrefs.SetInt("view.guide", UI.ShowGuide ? 1 : 0);
             PlayerPrefs.SetInt("view.grid", Grid.Visible ? 1 : 0);
             PlayerPrefs.SetInt("view.outliner", UI.OutlinerVisible ? 1 : 0);
@@ -702,6 +715,8 @@ namespace PosingStudio
             SelectionChanged?.Invoke();
         }
 
+        bool snapArmed;
+
         void HandleMouse()
         {
             var mouse = Mouse.current;
@@ -724,6 +739,9 @@ namespace PosingStudio
             }
 
             var overUI = UI.IsModalOpen || UI.IsPointerOverUI(pos) || !Camera.pixelRect.Contains(pos);
+            // 吸着: 手足かライト以外の物体を選んでいて、吸着モードか Ctrl を押しているとき。関節の球より面のクリックを優先する
+            snapArmed = SnapPicking || (ctrl && CanSnap);
+            UpdateSnapPick(pos, overUI);
 
             // ホバー表示（ギズモ → 関節 → ライトの印 → 物体の順）
             if (drag == Drag.None)
@@ -736,7 +754,7 @@ namespace PosingStudio
                 {
                     hoveredGuide = PickGuide(pos);
                     if (hoveredGuide >= 0) { }
-                    else if (Handles.TryPick(pos, out var hb)) Handles.Hovered = hb;
+                    else if (!snapArmed && Handles.TryPick(pos, out var hb)) Handles.Hovered = hb;
                     else hoveredObject = Markers.Pick(pos) ?? Objects.Raycast(Camera.ScreenPointToRay(pos));
                 }
                 Markers.HoveredId = hoveredObject?.Id ?? 0;
@@ -750,6 +768,12 @@ namespace PosingStudio
                     dragStartMouse = pos;
                     pressedObject = null;
                     if (alt) drag = Drag.Orbit;
+                    else if (snapArmed && Gizmo.Hovered == GizmoHandle.None && (SnapSelectedAt(pos) || SnapPicking))
+                    {
+                        // 吸着先を選んでいる最中に面のない所を押したら、ほかの物を選ばずに、そのまま選び直してもらう
+                        if (SnapPicking) SetStatus("黄色い点の出ている面をクリックしてください（Esc でやめる）");
+                        drag = Drag.Snapped;
+                    }
                     else if (Gizmo.Hovered != GizmoHandle.None) BeginGizmoDrag(Gizmo.Hovered, pos);
                     else if (hoveredGuide >= 0)
                     {
@@ -822,6 +846,9 @@ namespace PosingStudio
                     if (mouse.middleButton.isPressed) CameraRig.Zoom(delta.y * 0.02f);
                     else drag = Drag.None;
                     break;
+                case Drag.Snapped:
+                    if (!mouse.leftButton.isPressed) drag = Drag.None;
+                    break;
                 case Drag.ClickEmpty:
                     if (!mouse.leftButton.isPressed)
                     {
@@ -852,6 +879,7 @@ namespace PosingStudio
             else if (drag == Drag.Gizmo || drag == Drag.PressBone || drag == Drag.LightGuide) kind = CursorKind.Hand;
             else if (drag == Drag.Orbit || drag == Drag.Pan || drag == Drag.Zoom) kind = CursorKind.SizeAll;
             else if (overUI) kind = UI.CursorAt(pos);
+            else if (snapArmed && Gizmo.Hovered == GizmoHandle.None) kind = CursorKind.Hand;
             else kind = Gizmo.Hovered != GizmoHandle.None || Handles.Hovered.HasValue || hoveredObject != null || hoveredGuide >= 0 ? CursorKind.Hand : CursorKind.Default;
             if (overUI && drag == Drag.None && mouse.leftButton.wasPressedThisFrame) uiPressCursor = kind;
             CursorControl.Set(kind);
@@ -1622,9 +1650,15 @@ namespace PosingStudio
                     case ".jpeg":
                         LoadBackgroundImage(f);
                         return;
+                    case ".fbx":
+                        // FBX はまとめて落とせば全部置く
+                        RememberDirectory("fbx", f);
+                        foreach (var m in files)
+                            if (Path.GetExtension(m).Equals(".fbx", StringComparison.OrdinalIgnoreCase)) AddModelFile(m);
+                        return;
                 }
             }
-            SetStatus("対応していないファイルです（.vrm / .json / .vpscene / .vpworkspace / .png / .jpg）");
+            SetStatus("対応していないファイルです（.vrm / .fbx / .json / .vpscene / .vpworkspace / .png / .jpg）");
         }
 
         // ================================================================ 最近開いたファイル

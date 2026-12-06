@@ -1293,3 +1293,50 @@ Label {
 .vp-empty__recent-item {
     -unity-text-align: middle-left;
 }
+
+/* 吸着: 表示の切り替え（IK/FK・ボーンなど）とは別の「操作」なので、離して別の枠に置き、黄色の点と同じ色で示す */
+.vp-actions {
+    flex-direction: row;
+    align-items: center;
+    margin-left: 10px;
+    padding: 2px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgba(255, 210, 60, 0.35);
+    background-color: rgba(20, 20, 20, 0.55);
+}
+
+.tool--action {
+    color: rgb(255, 222, 120);
+    border-color: rgba(255, 210, 60, 0.35);
+}
+
+.tool--action:hover {
+    background-color: rgba(80, 66, 20, 0.95);
+}
+
+.tool--action.btn--on {
+    background-color: rgb(150, 112, 10);
+    border-color: rgb(255, 210, 60);
+    color: rgb(255, 255, 255);
+}
+
+/* パース表示の欄（ビューポート左上、ボタンの下） */
+.vp-perspective {
+    position: absolute;
+    top: 38px;
+    left: 6px;
+    width: 280px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgba(0, 120, 212, 0.6);
+    background-color: rgba(30, 30, 30, 0.92);
+}
+
+.vp-perspective__title {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: rgb(214, 214, 214);
+    margin-bottom: 2px;
+}

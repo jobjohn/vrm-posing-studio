@@ -62,6 +62,52 @@ namespace PosingStudio
             return mesh;
         }
 
+        static Mesh ring;
+
+        /// <summary>直径 1 の輪（◯）と、真ん中の小さな点。xy 平面にあり、カメラへ向けて使う</summary>
+        public static Mesh Ring => ring != null ? ring : ring = BuildRing(32, 0.5f, 0.36f, 0.12f);
+
+        static Mesh BuildRing(int segments, float outer, float inner, float dot)
+        {
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (var i = 0; i < segments; i++)
+            {
+                var a = i * Mathf.PI * 2f / segments;
+                var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                verts.Add(d * outer);
+                verts.Add(d * inner);
+            }
+            for (var i = 0; i < segments; i++)
+            {
+                var o0 = i * 2;
+                var o1 = (i + 1) % segments * 2;
+                tris.Add(o0); tris.Add(o0 + 1); tris.Add(o1);
+                tris.Add(o1); tris.Add(o0 + 1); tris.Add(o1 + 1);
+            }
+            var center = verts.Count;
+            verts.Add(Vector3.zero);
+            for (var i = 0; i < segments; i++)
+            {
+                var a = i * Mathf.PI * 2f / segments;
+                verts.Add(new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * dot);
+            }
+            for (var i = 0; i < segments; i++)
+            {
+                tris.Add(center);
+                tris.Add(center + 1 + i);
+                tris.Add(center + 1 + (i + 1) % segments);
+            }
+            var normals = new Vector3[verts.Count];
+            for (var i = 0; i < normals.Length; i++) normals[i] = Vector3.back;
+            var mesh = new Mesh { name = "OverlayRing" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         static Mesh PrimitiveMesh(PrimitiveType type)
         {
             var go = GameObject.CreatePrimitive(type);

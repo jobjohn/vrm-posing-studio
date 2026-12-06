@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -522,6 +523,37 @@ namespace PosingStudio
             var o = Objects.Add(kind, target);
             SelectObject(o);
             SetStatus($"{o.Name} を追加しました（G で移動、R で回転）");
+            return o;
+        }
+
+        // ================================================================ 3D モデル（FBX）を置く
+
+        public void AddModelDialog()
+        {
+            var path = FileDialog.OpenFile("FBX モデルを置く", FileDialog.ModelFilter, LastDirectory("fbx"));
+            if (string.IsNullOrEmpty(path)) return;
+            RememberDirectory("fbx", path);
+            AddModelFile(path);
+        }
+
+        /// <summary>FBX を読んでキャラクターの横の床に置く。読めなければメッセージを出して null</summary>
+        public SceneObject AddModelFile(string path)
+        {
+            try
+            {
+                Objects.LoadModel(path);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[PosingStudio] FBX {path}: {e}");
+                UI.ShowMessage("FBX を読み込めませんでした", e.Message);
+                return null;
+            }
+            History.Record(null, "モデルの追加");
+            var target = Model != null ? Model.GetBounds().center : new Vector3(0f, 0.9f, 0f);
+            var o = Objects.AddModel(path, target);
+            SelectObject(o);
+            SetStatus($"{o.Name} を置きました（G で移動、R で回転、S で大きさ。V か Ctrl+クリックで体の面に吸着）");
             return o;
         }
 
