@@ -107,7 +107,7 @@ VRM（0.x / 1.0。VRoid Studio で作ったモデルなど）を読み込んで�
 
 - 撮影した画像: `ピクチャ\VRMPosingStudio`（撮影タブで変更・フォルダを開けます）。ファイル名は、シーンを開いていれば `シーン名_日時.png`、なければ `pose_日時.png`
 - ポーズのライブラリ（ライブラリタブ）: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRM Posing Studio\Poses`
-- 追加したライト・ステージの物体と、ライト・環境光・背景・床の設定: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRM Posing Studio\workspace.json`（変えると数秒で自動保存し、次の起動で元に戻ります）
+- 追加したライト・ステージの物体と、ライト・環境光・背景・床の設定: `%USERPROFILE%\AppData\LocalLow\PosingStudio\VRM Posing Studio\workspace.json`（変えると数秒で自動保存します。次の起動で戻るのはライト・環境光・背景・床の設定だけで、追加した物体は置かずに始まります。物体も戻したいときは「前回の続きを開く」）
 - 前回の続き（モデル・ポーズ・ライト・カメラなど）: 同じフォルダの `last.vpscene`（数秒おきと終了時に自動で残し、起動直後の画面や「ファイル > 前回の続きを開く」で戻せます）
 
 ## 開発

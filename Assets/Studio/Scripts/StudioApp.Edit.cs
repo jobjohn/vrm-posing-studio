@@ -629,8 +629,8 @@ namespace PosingStudio
         /// <summary>今の物体とライト・背景の設定を、workspace.json の形で</summary>
         public string WorkspaceJson() => JsonUtility.ToJson(new WorkspaceFile { objects = Objects.ToJson(), stage = JsonUtility.ToJson(Stage) });
 
-        /// <summary>workspace.json の中身を戻す。最初の版（物体だけ）のファイルも読める</summary>
-        public bool ApplyWorkspaceJson(string json)
+        /// <summary>workspace.json の中身を戻す。最初の版（物体だけ）のファイルも読める。includeObjects が false なら、ライト・背景の設定だけ戻す</summary>
+        public bool ApplyWorkspaceJson(string json, bool includeObjects = true)
         {
             WorkspaceFile file = null;
             try
@@ -641,8 +641,8 @@ namespace PosingStudio
             {
                 return false;
             }
-            if (file == null || string.IsNullOrEmpty(file.objects)) return Objects.LoadJson(json);
-            var ok = Objects.LoadJson(file.objects);
+            if (file == null || string.IsNullOrEmpty(file.objects)) return !includeObjects || Objects.LoadJson(json);
+            var ok = !includeObjects || Objects.LoadJson(file.objects);
             if (!string.IsNullOrEmpty(file.stage))
             {
                 // 背景画像はテクスチャそのものは残せないので、ファイルの場所から読み直す
@@ -669,9 +669,10 @@ namespace PosingStudio
             try
             {
                 if (!System.IO.File.Exists(WorkspacePath)) return;
-                if (ApplyWorkspaceJson(System.IO.File.ReadAllText(WorkspacePath)))
+                // 起動直後は、追加したライト・物体・エフェクトは置かない（何もない状態から始める）。前回の物体は「前回の続きを開く」で戻せる
+                if (ApplyWorkspaceJson(System.IO.File.ReadAllText(WorkspacePath), false))
                 {
-                    SetStatus(Objects.Items.Count > 0 ? $"前回のライト・背景の設定と、物体 {Objects.Items.Count} 個を読み込みました" : "前回のライト・背景の設定を読み込みました");
+                    SetStatus("前回のライト・背景の設定を読み込みました");
                 }
                 savedWorkspaceJson = WorkspaceJson();
             }
