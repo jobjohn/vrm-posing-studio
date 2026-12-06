@@ -1097,10 +1097,11 @@ namespace PosingStudio
             info.Add(visible);
             var row = Add(info, "row");
             AddButton(row, "複製 (Shift+D)", app.DuplicateSelected, "grow");
-            if (!o.IsLight) AddButton(row, "床に置く", () => app.DropToFloor(o), "grow");
+            if (o.IsShape) AddButton(row, "床に置く", () => app.DropToFloor(o), "grow");
             AddButton(row, "削除 (X)", () => app.DeleteSelected(true), "grow", "btn--danger");
 
             if (o.IsLight) BuildLightSettings(o);
+            else if (o.IsEffect) BuildEffectSettings(o);
             else BuildShapeSettings(o);
 
             var tr = Section(objectPage, "位置・向き・大きさ");
@@ -1132,12 +1133,13 @@ namespace PosingStudio
             }
             if (!o.IsLight)
             {
-                AddSlider(tr, "大きさ（全体）", 0.01f, 10, () => o.Data.scale.x, v => app.EditObject(o, d =>
+                AddSlider(tr, o.IsEffect ? "大きさ" : "大きさ（全体）", 0.01f, o.IsEffect ? 5 : 10, () => o.Data.scale.x, v => app.EditObject(o, d =>
                 {
                     var k = v / Mathf.Max(0.0001f, d.scale.x);
                     d.scale *= k;
                 }, $"obj{id}-scale"), objectRefreshers);
-                for (var i = 0; i < 3; i++)
+                // エフェクトは縦横同じ割合でだけ大きくする（粒の形がゆがまないように）
+                for (var i = 0; i < 3 && o.IsShape; i++)
                 {
                     var a = i;
                     AddSlider(tr, "大きさ " + axes[a], 0.01f, 10, () => o.Data.scale[BlenderAxes.ScaleComponent[a]], v => app.EditObject(o, d =>
@@ -1218,7 +1220,7 @@ namespace PosingStudio
             var id = o.Id;
             var s = Section(objectPage, "見た目");
             var shapes = new List<string>();
-            for (var k = (int)SceneObjectKind.Floor; k < SceneObjects.KindNames.Length; k++) shapes.Add(SceneObjects.KindNames[k]);
+            for (var k = (int)SceneObjectKind.Floor; k <= (int)SceneObjectKind.Sphere; k++) shapes.Add(SceneObjects.KindNames[k]);
             var shape = new DropdownField("形", shapes, (int)o.Data.kind - (int)SceneObjectKind.Floor);
             shape.RegisterValueChangedCallback(e => app.EditObject(o, d => d.kind = (SceneObjectKind)(shape.index + (int)SceneObjectKind.Floor), null));
             s.Add(shape);
@@ -1235,6 +1237,54 @@ namespace PosingStudio
             s.Add(receive);
         }
 
+        void BuildEffectSettings(SceneObject o)
+        {
+            var id = o.Id;
+            var s = Section(objectPage, "エフェクト");
+            var kinds = new List<string>();
+            for (var k = (int)SceneObjectKind.Fire; k < SceneObjects.KindNames.Length; k++) kinds.Add(SceneObjects.KindNames[k]);
+            var kind = new DropdownField("種類", kinds, (int)o.Data.kind - (int)SceneObjectKind.Fire);
+            kind.RegisterValueChangedCallback(e => app.EditObject(o, d =>
+            {
+                // 種類を変えたら、色と光もその種類のはじめの値に（オレンジの木の葉にならないように）
+                d.kind = (SceneObjectKind)(kind.index + (int)SceneObjectKind.Fire);
+                d.color = EffectFactory.DefaultColor(d.kind);
+                d.glow = EffectFactory.DefaultGlow(d.kind);
+            }, null));
+            s.Add(kind);
+            AddColor(s, "色", () => o.Data.color, c => app.EditObject(o, d => d.color = c, $"obj{id}-color"), objectRefreshers);
+            AddSlider(s, "量", 0, 5, () => o.Data.intensity, v => app.EditObject(o, d => d.intensity = v, $"obj{id}-amount"), objectRefreshers);
+            AddSlider(s, "速さ", 0.05f, 3, () => o.Data.speed, v => app.EditObject(o, d => d.speed = v, $"obj{id}-speed"), objectRefreshers);
+            AddSlider(s, "周りを照らす", 0, 5, () => o.Data.glow, v => app.EditObject(o, d => d.glow = v, $"obj{id}-glow"), objectRefreshers);
+            var pause = new Toggle { text = "動きを止める（今の形のまま撮る）", value = o.Data.paused };
+            pause.RegisterValueChangedCallback(e => app.EditObject(o, d => d.paused = e.newValue, null));
+            objectRefreshers.Add(() => pause.SetValueWithoutNotify(o.Data.paused));
+            s.Add(pause);
+            var row = Add(s, "row");
+            AddButton(row, "形を変える", () => app.ReseedEffect(o), "grow");
+            Hint(s, EffectFactory.HasFlowDirection(o.Data.kind)
+                ? "向き（R で回転）の方向へ流れます。位置は降らせる範囲の中心です。"
+                : "大きさ・量・速さで印象が変わります。止めると、撮るたびに同じ形で写ります。");
+
+            var a = Section(objectPage, "ボーンに付ける");
+            var hands = Add(a, "row");
+            AddButton(hands, "右手に持たせる", () => app.PutInHand(o, false), "grow");
+            AddButton(hands, "左手に持たせる", () => app.PutInHand(o, true), "grow");
+            var targets = new List<string>();
+            foreach (var t in StudioApp.AttachTargets) targets.Add(t.Label);
+            int TargetIndex()
+            {
+                if (!o.Data.IsAttached) return 0;
+                var i = Array.FindIndex(StudioApp.AttachTargets, t => t.Bone.HasValue && t.Bone.Value == o.Data.AttachedBone);
+                return i < 0 ? 0 : i;
+            }
+            var place = new DropdownField("付ける場所", targets, TargetIndex());
+            place.RegisterValueChangedCallback(e => app.AttachObject(o, StudioApp.AttachTargets[place.index].Bone));
+            objectRefreshers.Add(() => place.SetValueWithoutNotify(targets[TargetIndex()]));
+            a.Add(place);
+            Hint(a, "付けると、ポーズを変えたときにボーンと一緒に動きます（今の場所のまま付きます）。「手に持たせる」は手のひらの前に置いて付けます。");
+        }
+
         IEnumerable<MenuEntry> AddMenuEntries() => new[]
         {
             new MenuEntry("ディレクショナルライト", null, () => app.AddObject(SceneObjectKind.DirectionalLight)),
@@ -1246,6 +1296,18 @@ namespace PosingStudio
             new MenuEntry("箱", null, () => app.AddObject(SceneObjectKind.Box)),
             new MenuEntry("円柱", null, () => app.AddObject(SceneObjectKind.Cylinder)),
             new MenuEntry("球", null, () => app.AddObject(SceneObjectKind.Sphere)),
+            MenuEntry.Separator,
+            new MenuEntry("右手に火球", null, () => app.AddFireballInHand(), () => app.Model != null),
+            new MenuEntry("炎", null, () => app.AddObject(SceneObjectKind.Fire)),
+            new MenuEntry("火球", null, () => app.AddObject(SceneObjectKind.Fireball)),
+            new MenuEntry("水しぶき", null, () => app.AddObject(SceneObjectKind.WaterSplash)),
+            new MenuEntry("泡", null, () => app.AddObject(SceneObjectKind.Bubbles)),
+            new MenuEntry("風", null, () => app.AddObject(SceneObjectKind.Wind)),
+            new MenuEntry("木の葉", null, () => app.AddObject(SceneObjectKind.Leaves)),
+            new MenuEntry("花びら", null, () => app.AddObject(SceneObjectKind.Petals)),
+            new MenuEntry("雪", null, () => app.AddObject(SceneObjectKind.Snow)),
+            new MenuEntry("煙", null, () => app.AddObject(SceneObjectKind.Smoke)),
+            new MenuEntry("キラキラ", null, () => app.AddObject(SceneObjectKind.Sparkles)),
         };
 
         /// <summary>自動テスト用: 起動直後の画面の「最近開いたファイル」を作り直し、出ている件数を返す</summary>
@@ -1872,7 +1934,7 @@ namespace PosingStudio
                 "・G: 移動、R: 回転、S: 拡大縮小（物体）。マウスで動かし、クリック・Enter で確定、右クリック・Esc で取り消し\n" +
                 "　X / Y / Z で軸を固定（もう一度でローカル軸）、Ctrl できざみ、数字で値を入力（例: G Z 0.5 Enter）\n" +
                 "・Alt+G / Alt+R / Alt+S: 位置 / 角度 / 大きさを戻す\n" +
-                "・Shift+A: ライト・ステージを追加、Shift+D: 複製、X / Delete: 削除、H: 隠す（Alt+H で全部表示）、F2: 名前の変更\n" +
+                "・Shift+A: ライト・ステージ・エフェクトを追加、Shift+D: 複製、X / Delete: 削除、H: 隠す（Alt+H で全部表示）、F2: 名前の変更\n" +
                 "・ワークスペースのモデルの行を選ぶと、モデル全体を G で移動・R で回転できる\n" +
                 "・軸は Blender と同じ（Z が上、Y が奥、キャラクターの左が +X）\n" +
                 "・右ドラッグ / Shift+中ドラッグ / 何もない所の左ドラッグ: 視点の回転、中ドラッグ: 平行移動\n" +

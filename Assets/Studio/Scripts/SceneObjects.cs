@@ -15,6 +15,17 @@ namespace PosingStudio
         Box,
         Cylinder,
         Sphere,
+        // エフェクト（粒子）。保存ファイルには番号で残るので、足すときは末尾に
+        Fire,
+        Fireball,
+        WaterSplash,
+        Bubbles,
+        Wind,
+        Leaves,
+        Petals,
+        Snow,
+        Smoke,
+        Sparkles,
     }
 
     public enum ShadowMode
@@ -54,7 +65,28 @@ namespace PosingStudio
         public bool castShadows = true;
         public bool receiveShadows = true;
 
+        // エフェクト（色は color、量は intensity、大きさは scale.x を使う）
+        /// <summary>動きの速さ（1 がふつう）</summary>
+        public float speed = 1f;
+        /// <summary>粒の出かたを決める種。変えると形が変わる（同じ種なら毎回同じ形）</summary>
+        public int seed = 1;
+        /// <summary>動きを止めて、今の形のままにする（静止画用）</summary>
+        public bool paused;
+        /// <summary>周りを照らす明るさ（0 で照らさない）</summary>
+        public float glow;
+
+        /// <summary>付けているボーン（HumanBodyBones + 1。0 は付けていない）。ボーンが動くと一緒に動く</summary>
+        public int attachBone;
+        /// <summary>付けているボーンから見た位置と向き</summary>
+        public Vector3 attachOffset;
+        public Quaternion attachRotation = Quaternion.identity;
+
         public bool IsLight => kind <= SceneObjectKind.SpotLight;
+        public bool IsEffect => kind >= SceneObjectKind.Fire;
+        /// <summary>床・壁・箱などの形</summary>
+        public bool IsShape => !IsLight && !IsEffect;
+        public bool IsAttached => attachBone > 0;
+        public HumanBodyBones AttachedBone => (HumanBodyBones)(attachBone - 1);
 
         public SceneObjectData Clone() => (SceneObjectData)MemberwiseClone();
     }
@@ -69,10 +101,22 @@ namespace PosingStudio
         public MeshRenderer Renderer;
         public MeshCollider Collider;
         public Material Material;
+        public EffectFactory.Instance Effect;
+        public string EffectSignature;
+        /// <summary>止めているエフェクトを最後に作ったときの置き場所（動かしたら、その場所で作り直す）</summary>
+        public Matrix4x4 EffectPose;
+        /// <summary>ボーンに合わせて最後に置いた位置と向き。Data の位置がこれと違えば、ユーザーが動かしたということ</summary>
+        public Vector3 SyncedPosition;
+        public Quaternion SyncedRotation;
+        public bool Synced;
 
         public int Id => Data.id;
         public string Name => Data.name;
         public bool IsLight => Data.IsLight;
+        public bool IsEffect => Data.IsEffect;
+        public bool IsShape => Data.IsShape;
+        /// <summary>ビューポートに印（球）を出してクリックで選ぶ物体（ライトとエフェクト）</summary>
+        public bool HasMarker => Data.IsLight || Data.IsEffect;
         public Transform Transform => Go.transform;
     }
 
@@ -83,7 +127,11 @@ namespace PosingStudio
         public const int Layer = 30;
         public const int LayerMask = 1 << Layer;
 
-        public static readonly string[] KindNames = { "ディレクショナルライト", "ポイントライト", "スポットライト", "床", "壁", "箱", "円柱", "球" };
+        public static readonly string[] KindNames =
+        {
+            "ディレクショナルライト", "ポイントライト", "スポットライト", "床", "壁", "箱", "円柱", "球",
+            "炎", "火球", "水しぶき", "泡", "風", "木の葉", "花びら", "雪", "煙", "キラキラ",
+        };
         public static readonly string[] ShadowNames = { "なし", "くっきり", "やわらか" };
 
         readonly Transform parent;
@@ -157,17 +205,72 @@ namespace PosingStudio
                     d.scale = Vector3.one * 0.5f;
                     d.color = new Color(0.75f, 0.75f, 0.78f);
                     break;
+                default:
+                    SetEffectDefaults(d, target);
+                    break;
             }
             return Create(d);
         }
+
+        /// <summary>エフェクトのはじめの置き場所と設定。target はモデルの中心、足元は y = 0 付近</summary>
+        static void SetEffectDefaults(SceneObjectData d, Vector3 target)
+        {
+            var floor = new Vector3(target.x, 0f, target.z);
+            d.color = EffectFactory.DefaultColor(d.kind);
+            d.glow = EffectFactory.DefaultGlow(d.kind);
+            d.intensity = 1f;
+            d.seed = NewSeed();
+            d.castShadows = false;
+            switch (d.kind)
+            {
+                case SceneObjectKind.Fire:
+                    d.position = floor + new Vector3(0.75f, 0f, 0.35f);
+                    break;
+                case SceneObjectKind.Fireball:
+                    d.position = target + new Vector3(0.55f, 0.25f, 0.45f);
+                    break;
+                case SceneObjectKind.WaterSplash:
+                    d.position = floor + new Vector3(0.7f, 0f, 0.45f);
+                    break;
+                case SceneObjectKind.Bubbles:
+                    d.position = target + new Vector3(0f, 0.1f, 0.3f);
+                    break;
+                case SceneObjectKind.Wind:
+                    // 横から吹き抜ける（+Z が流れる向き。キャラクターの右から左へ）
+                    d.position = target;
+                    d.rotation = Quaternion.LookRotation(Vector3.left);
+                    break;
+                case SceneObjectKind.Leaves:
+                case SceneObjectKind.Petals:
+                    d.position = target;
+                    d.rotation = Quaternion.LookRotation(Vector3.left);
+                    break;
+                case SceneObjectKind.Snow:
+                    d.position = target;
+                    break;
+                case SceneObjectKind.Smoke:
+                    d.position = floor + new Vector3(-0.75f, 0f, 0.35f);
+                    break;
+                case SceneObjectKind.Sparkles:
+                    d.position = target + new Vector3(0f, 0.2f, 0.15f);
+                    break;
+            }
+        }
+
+        static int NewSeed() => UnityEngine.Random.Range(1, 1_000_000);
 
         public SceneObject Duplicate(SceneObject source)
         {
             var d = source.Data.Clone();
             d.id = 0;
             d.name = NewName(d.kind);
+            // エフェクトは形を変えて、同じ見た目が 2 つ並ばないようにする
+            if (d.IsEffect) d.seed = NewSeed();
             return Create(d);
         }
+
+        /// <summary>エフェクトの形を変える（種を引き直す）</summary>
+        public static int RandomSeed() => NewSeed();
 
         SceneObject Create(SceneObjectData d)
         {
@@ -201,6 +304,7 @@ namespace PosingStudio
 
         static void Destroy(SceneObject o)
         {
+            RemoveEffect(o);
             if (o.Material != null) UnityEngine.Object.Destroy(o.Material);
             if (o.Go != null) UnityEngine.Object.Destroy(o.Go);
         }
@@ -211,8 +315,32 @@ namespace PosingStudio
             var d = o.Data;
             var t = o.Go.transform;
             t.SetPositionAndRotation(d.position, d.rotation);
-            t.localScale = d.IsLight ? Vector3.one : d.scale;
+            // エフェクトは縦横同じ割合で（粒の形がゆがまないように）
+            t.localScale = d.IsLight ? Vector3.one : d.IsEffect ? Vector3.one * Mathf.Max(0.01f, d.scale.x) : d.scale;
             o.Go.name = d.name;
+
+            if (d.IsEffect)
+            {
+                RemoveMesh(o);
+                RemoveLight(o);
+                var signature = EffectFactory.Signature(d);
+                if (o.Effect == null || o.EffectSignature != signature)
+                {
+                    RemoveEffect(o);
+                    o.Effect = EffectFactory.Build(t, d);
+                    o.EffectSignature = signature;
+                    o.EffectPose = t.localToWorldMatrix;
+                }
+                else if (d.paused && o.EffectPose != t.localToWorldMatrix)
+                {
+                    // 止めているときに動かしたら、新しい場所で同じ形に作り直す（世界に残った粒が置き去りにならないように）
+                    EffectFactory.Restart(o.Effect, d);
+                    o.EffectPose = t.localToWorldMatrix;
+                }
+                EffectFactory.ApplyLive(o.Effect, d);
+                return;
+            }
+            RemoveEffect(o);
 
             if (d.IsLight)
             {
@@ -234,11 +362,7 @@ namespace PosingStudio
             }
             else
             {
-                if (o.Light != null)
-                {
-                    UnityEngine.Object.Destroy(o.Light);
-                    o.Light = null;
-                }
+                RemoveLight(o);
                 if (o.Filter == null)
                 {
                     o.Filter = o.Go.AddComponent<MeshFilter>();
@@ -259,6 +383,67 @@ namespace PosingStudio
                 o.Renderer.enabled = d.visible;
                 o.Collider.enabled = d.visible;
             }
+        }
+
+        static void RemoveLight(SceneObject o)
+        {
+            if (o.Light == null) return;
+            UnityEngine.Object.Destroy(o.Light);
+            o.Light = null;
+        }
+
+        static void RemoveEffect(SceneObject o)
+        {
+            if (o.Effect == null) return;
+            UnityEngine.Object.Destroy(o.Effect.Root);
+            o.Effect = null;
+            o.EffectSignature = null;
+        }
+
+        /// <summary>
+        /// ボーンに付けた物体を、ボーンに合わせて動かす（毎フレーム）。
+        /// 前回合わせた位置からユーザーが動かしていたら、その場所をボーンから見た新しい位置として覚え直す
+        /// </summary>
+        public void UpdateAttachments(Func<HumanBodyBones, Transform> boneOf)
+        {
+            foreach (var o in items)
+            {
+                var d = o.Data;
+                if (!d.IsAttached)
+                {
+                    o.Synced = false;
+                    continue;
+                }
+                var bone = boneOf(d.AttachedBone);
+                if (bone == null)
+                {
+                    o.Synced = false;
+                    continue;
+                }
+                var moved = o.Synced && ((d.position - o.SyncedPosition).sqrMagnitude > 1e-10f || Quaternion.Angle(d.rotation, o.SyncedRotation) > 0.001f);
+                if (moved) StoreAttachOffset(d, bone);
+                else
+                {
+                    var p = bone.TransformPoint(d.attachOffset);
+                    var r = bone.rotation * d.attachRotation;
+                    if ((p - d.position).sqrMagnitude > 1e-10f || Quaternion.Angle(r, d.rotation) > 0.001f)
+                    {
+                        d.position = p;
+                        d.rotation = r;
+                        Apply(o);
+                    }
+                }
+                o.SyncedPosition = d.position;
+                o.SyncedRotation = d.rotation;
+                o.Synced = true;
+            }
+        }
+
+        /// <summary>今の位置と向きを、ボーンから見た位置と向きとして覚える</summary>
+        public static void StoreAttachOffset(SceneObjectData d, Transform bone)
+        {
+            d.attachOffset = bone.InverseTransformPoint(d.position);
+            d.attachRotation = Quaternion.Inverse(bone.rotation) * d.rotation;
         }
 
         static void RemoveMesh(SceneObject o)
@@ -322,6 +507,8 @@ namespace PosingStudio
                 }
                 changed |= o.Data.name != d.name || o.Data.kind != d.kind;
                 o.Data = d.Clone();
+                // 戻した値どうしは食い違わないので、ボーンに付けたものは覚えている位置（ボーンから見た位置）を正とする
+                o.Synced = false;
                 Apply(o);
             }
             // 並びも元に戻す

@@ -515,6 +515,7 @@ namespace PosingStudio
             LightGuides.Show = UI.CurrentTab == StudioUI.TabLight && UI.PanelVisible;
             HandleKeyboard();
             HandleMouse();
+            Objects.UpdateAttachments(b => Model != null && Model.TryGetBone(b, out var bt) ? bt : null);
             UpdateGizmo();
             SaveWorkspaceIfChanged();
             SaveLastSessionIfChanged();
@@ -749,8 +750,8 @@ namespace PosingStudio
                     }
                     else if (hoveredObject != null)
                     {
-                        // ライトの印と、選んでいる物体はそのままつかんで動かせる。ほかの物体はクリックで選ぶ（ドラッグは視点の回転）
-                        if (hoveredObject.IsLight || hoveredObject == SelectedObject)
+                        // ライト・エフェクトの印と、選んでいる物体はそのままつかんで動かせる。ほかの物体はクリックで選ぶ（ドラッグは視点の回転）
+                        if (hoveredObject.HasMarker || hoveredObject == SelectedObject)
                         {
                             SelectObject(hoveredObject);
                             drag = Drag.PressBone;
@@ -1464,6 +1465,7 @@ namespace PosingStudio
                 if (!o.Data.visible) continue;
                 // 床や壁のような大きな板は入れると引きすぎるので、ライトの位置と小さめの物体だけ
                 if (o.IsLight) Add(new Bounds(o.Transform.position, Vector3.one * 0.2f));
+                else if (o.IsEffect) Add(new Bounds(o.Transform.position, Vector3.one * 0.5f * o.Transform.lossyScale.x));
                 else if (o.Renderer != null && o.Renderer.bounds.size.magnitude < 3f) Add(o.Renderer.bounds);
             }
             if (!has)
