@@ -12,6 +12,8 @@ VRM（0.x / 1.0。VRoid Studio で作ったモデルなど）を読み込んで�
 
 ## ダウンロード
 
+ダウンロード前に [Windows 版の利用条件](WINDOWS-TERMS.md) をお読みください。
+
 1. [Releases](https://github.com/jobjohn/vrm-posing-studio/releases/latest) を開き、`VRMPosingStudio-<バージョン>-win64.zip` をダウンロードする
 2. zip を好きな場所に展開する（展開せずに zip の中から起動すると動きません）
 3. `VRMPosingStudio\VRMPosingStudio.exe` を起動する
@@ -125,6 +127,18 @@ VRM（0.x / 1.0。VRoid Studio で作ったモデルなど）を読み込んで�
 
 `Build/VRMPosingStudio.exe` ができます（エディタのメニュー「Posing Studio > Build Windows Player」でも可）。
 
+### Windows 版の配布 ZIP
+
+Windows Player のビルド後、リポジトリのルートで PowerShell から実行します。
+
+~~~powershell
+.\scripts\Package-Windows.ps1 -Version v0.2.1 -UnityEditor 'C:\path\to\Unity.exe'
+~~~
+
+Build/Releases/ に、Windows Player、MIT ライセンス、Windows 版の利用条件、第三者通知を含む ZIP ができます。GitHub Releases ではダウンロードリンクの前に [Windows 版の利用条件](WINDOWS-TERMS.md) を掲示してください。
+
+Unity のバージョンを更新した場合は、docs/third-party/ の Windows Mono Player 用通知を、更新後の [Unity リリースページ](https://unity.com/releases/editor/archive) に掲載されている版に差し替えてください。配布には、開発に使用した Unity ライセンスの配布条件が適用されます。 [Unity Editor Software Terms §2.2](https://unity.com/legal/editor-terms-of-service/software)
+
 ### 自動テスト
 
 ```bash
@@ -148,4 +162,7 @@ VRM はモデルが +Z を向くので、キャラクターの左は -X です�
 
 ## ライセンス
 
-[MIT](LICENSE)
+VRM Posing Studio の自作コードは [MIT ライセンス](LICENSE) で公開しています。
+
+- docs/images/ のスクリーンショットおよび画像に写っているキャラクター「elyza」（作：jobjohn）は MIT の対象外です。
+- Unity、UniVRM、その他の依存関係にはそれぞれのライセンスが適用されます。Windows 版の ZIP には [利用条件](WINDOWS-TERMS.md) と [第三者通知](THIRD-PARTY-NOTICES.txt) を同梱します。

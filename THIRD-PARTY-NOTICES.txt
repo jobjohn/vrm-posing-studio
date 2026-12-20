@@ -1,0 +1,15 @@
+VRM Posing Studio for Windows — Third-party notices
+
+The project's own code is covered by LICENSE. WINDOWS-TERMS.md contains the
+terms for use of the Unity Runtime integrated into this Windows player.
+
+The Windows archive includes the following files under ThirdPartyNotices/:
+- Unity's third-party notices for the Windows Mono Player, including Mono and
+  the native third-party components shipped by Unity. Official source:
+  https://unity.com/releases/editor/whats-new/6000.6.7f1#third-party-notices
+- The Unity Companion License and the license and third-party notices from
+  the Unity packages used by the player. Each package's license file identifies
+  its applicable terms. https://unity.com/legal/licenses/unity-companion-license
+- UniVRM and MToon (VRM Consortium and Masataka SUMI) and UniGLTF (ousttrue),
+  under their respective MIT licenses.
+  https://github.com/vrm-c/UniVRM/tree/v0.131.4
