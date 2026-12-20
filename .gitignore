@@ -12,7 +12,9 @@
 # IDE / OS
 .vscode/
 .idea/
+.claude/
 *.slnx
+.DS_Store
 Thumbs.db
 
 # 内部メモ
